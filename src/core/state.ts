@@ -5,7 +5,7 @@
 import { economy, type EconomyConfig } from './config';
 
 /** Bump when GameState's shape changes, and add a migration in save.ts. */
-export const SAVE_VERSION = 4;
+export const SAVE_VERSION = 5;
 
 export interface DeviceState {
   unlocked: boolean;
@@ -19,12 +19,16 @@ export interface LocationState {
 export interface GameState {
   saveVersion: number;
   coins: number;
-  /** Total coins ever earned in this run (drives reputation in M8). */
+  /** Coins earned in this run (since the last sale). */
   lifetimeEarnings: number;
-  /** Seconds of simulated game time in this run (ticks, including offline catch-up later). */
+  /** Coins earned across every run. Kept when selling; drives reputation. */
+  totalEarnings: number;
+  /** Seconds of simulated game time in this run (ticks, including offline catch-up). */
   playTimeSeconds: number;
-  /** Reputation from selling to a chain (M8). Kept across runs. */
+  /** Reputation from selling to a chain. Kept across runs. */
   reputation: number;
+  /** How many times the shop was sold to a chain. */
+  timesSold: number;
   devices: Record<string, DeviceState>;
   locations: Record<string, LocationState>;
   /** Tools owned (bought once). */
@@ -68,8 +72,10 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
     saveVersion: SAVE_VERSION,
     coins: 0,
     lifetimeEarnings: 0,
+    totalEarnings: 0,
     playTimeSeconds: 0,
     reputation: 0,
+    timesSold: 0,
     devices,
     locations,
     tools,

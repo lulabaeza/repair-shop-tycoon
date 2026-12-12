@@ -1121,3 +1121,78 @@ body {
   font-size: 15px;
   font-weight: 800;
 }
+
+/* ---------- sell to a chain ---------- */
+
+.sell > * {
+  flex-shrink: 0;
+}
+
+.welcome-stat.rep .stat-value {
+  color: var(--coin-text);
+}
+
+.stat-bonus {
+  font-size: 13px;
+  font-weight: 800;
+  color: #5f8f5f;
+}
+
+.sell-advice {
+  opacity: 0.85;
+}
+
+.sell-lists {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: var(--wall);
+}
+
+.sell-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: center;
+}
+
+.sell-btn.cant {
+  background: var(--floor);
+  box-shadow: none;
+  opacity: 0.75;
+}
+
+.sell-card {
+  margin-top: 6px;
+  border: 2px dashed var(--wood);
+}
+
+/* A tall chain-store building with a gold star sign. */
+.map-art-chain .a {
+  left: 14px;
+  right: 14px;
+  bottom: 0;
+  height: 46px;
+  border-radius: 6px 6px 0 0;
+  background: #7c8fb0;
+}
+
+.map-art-chain .b {
+  left: 22px;
+  right: 22px;
+  bottom: 0;
+  height: 16px;
+  border-radius: 4px 4px 0 0;
+  background: var(--wall);
+}
+
+.map-art-chain .c {
+  left: 24px;
+  top: 6px;
+  width: 16px;
+  height: 16px;
+  background: var(--coin);
+  clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 80% 100%, 50% 77%, 20% 100%, 30% 60%, 0 38%, 38% 36%);
+}

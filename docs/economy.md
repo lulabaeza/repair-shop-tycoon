@@ -40,19 +40,32 @@ earned = sum over locations with a manager of (location income/s * offlineSecond
 ## Prestige: sell to a chain
 
 ```
-reputation = floor(sqrt(lifetimeEarnings / 1,000,000))
-income bonus = reputation * 2%
+reputation = floor(sqrt(totalEarnings / 2,000,000,000))    totalEarnings = coins earned across ALL runs
+a sale adds reputation(totalEarnings) - reputation owned   (so selling twice in a row gives nothing)
+income bonus = reputation * 2%                             (technicians and hand repairs)
 ```
 
-| Lifetime earnings | Reputation | Income bonus |
-| --- | --- | --- |
-| 1,000,000 | 1 | 2% |
-| 10,000,000 | 3 | 6% |
-| 100,000,000 | 10 | 20% |
-| 1,000,000,000 | 31 | 62% |
-| 10,000,000,000 | 100 | 200% |
+Changed in M8: the divisor was 1,000,000, which gave about 2,150 reputation (+4,300% income) after two days. See `docs/decisions.md`.
 
-Selling resets coins, locations, technicians, managers and tools. It keeps reputation, achievements and crafted decorations.
+| All-time earnings | Reputation | Income bonus | Goal-follower reaches it |
+| --- | --- | --- | --- |
+| 2B | 1 | 2% | ~2.5 h |
+| 128B | 8 | 16% | 6 h |
+| 1.29T | 25 | 50% | 1 day |
+| 5T | 50 | 100% | ~2 days (first sale suggested) |
+| 8.6T | 65 | 130% | 3 days |
+
+Selling keeps reputation, all-time earnings, gadgets and parts. It resets coins, locations, devices, technicians, managers, tools and bench salvage progress.
+
+**When the game suggests selling** (goal card, after every device, location, tool and manager is bought): the first sale at `firstSuggestedReputation` (50) and later sales when the new points reach `laterSuggestedGain` (0.5) × the reputation already owned. Selling is possible from `minimumReputationToOffer` (1) and is never forced.
+
+Measured with `npm run simulate -- --prestige` (goal-follower). Run 1 sells at the time shown; run 2 then has to earn as much as run 1 did:
+
+| Sale at | Reputation | Run 2 reaches run 1's peak | Ratio | Run 2's own suggested sale |
+| --- | --- | --- | --- | --- |
+| 1 day | 25 | 15h 40m | 0.65 | 18h 10m |
+| 2 days | 48 | 1 day 0h | 0.51 | 1 day 3h |
+| 3 days | 65 | 1 day 7h | 0.43 | 1 day 12h |
 
 ## Pacing (from the sheet)
 
@@ -68,7 +81,7 @@ Assumes 10 technicians on the newest device and ignores income from older device
 
 The unlock costs in this table are the original sheet values; M6 raised them ×8 (see `docs/decisions.md`). The "unlocks at" column is still the pacing reference, and the goal-follower simulation now matches it closely.
 
-Targets: first upgrade within 30 s, first technician within 3 min, storefront in 30 to 45 min, mall kiosk in 90 to 150 min (added in M6), first prestige worth it after 2 to 3 days, each later run reaches the previous peak in about half the time. Targets are measured with the **goal-follower** simulation (below).
+Targets: first upgrade within 30 s, first technician within 3 min, storefront in 30 to 45 min, mall kiosk in 90 to 150 min (added in M6), first prestige worth it after about 2 days (1.75 to 2.25, changed in M8), each later run reaches the previous peak in about half the time. Targets are measured with the **goal-follower** simulation (below).
 
 ## Balance check (build this in milestone 2)
 

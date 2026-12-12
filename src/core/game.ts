@@ -25,6 +25,7 @@ import {
   type ShopFlow,
 } from './shopFlow';
 import { createInitialState, type GameState } from './state';
+import { sellToChain } from './prestige';
 import { stepFixed, tick, TICK_SECONDS } from './tick';
 import { addParts, autoTapDevice, countFinds, craftGadget, rollHandSalvage, type SalvageFind } from './workshop';
 
@@ -34,7 +35,9 @@ export type GameEvent =
   | { type: 'offline'; result: OfflineResult }
   | { type: 'traveled'; id: string }
   /** Parts found: by a hand repair (`hand`) or set aside by a technician's bench (`bench`). */
-  | { type: 'salvaged'; source: 'hand' | 'bench'; finds: SalvageFind[] };
+  | { type: 'salvaged'; source: 'hand' | 'bench'; finds: SalvageFind[] }
+  /** Sold to a chain: a new run started with `gained` more reputation. */
+  | { type: 'sold'; gained: number; reputation: number };
 
 export type Purchase = 'technicians' | 'device' | 'location' | 'tool' | 'manager' | 'gadget';
 
@@ -162,6 +165,20 @@ export class Game {
 
   hireManager(locationId: string): boolean {
     return this.apply(hireManager(this.state, locationId, this.config), 'manager', locationId);
+  }
+
+  /** Sell to a chain: a fresh run at the kitchen table, with the reputation (and gadgets) kept. */
+  sell(): boolean {
+    const before = this.state.reputation;
+    const next = sellToChain(this.state, this.config);
+    if (next === this.state) return false;
+    this.state = next;
+    this.session = null;
+    this.boost = null;
+    this.accumulator = 0;
+    this.flow = createShopFlow(this.config);
+    this.emit({ type: 'sold', gained: next.reputation - before, reputation: next.reputation });
+    return true;
   }
 
   /** Build a gadget from parts on the shelf. */

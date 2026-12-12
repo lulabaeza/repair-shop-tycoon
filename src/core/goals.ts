@@ -1,9 +1,10 @@
 /**
  * "Always something to look forward to": the single next goal shown on screen.
  * Order: next device (or the location it needs first, after hiring the managers of the open
- * locations), then any tool not yet owned, then any missing manager.
+ * locations), then any tool not yet owned, then any missing manager, then selling to a chain.
  */
 import { economy, type EconomyConfig } from './config';
+import { pendingReputation, suggestedGain } from './prestige';
 import type { GameState } from './state';
 
 export type Goal =
@@ -11,7 +12,8 @@ export type Goal =
   | { kind: 'location'; id: string; label: string; cost: number }
   | { kind: 'tool'; id: string; label: string; cost: number }
   | { kind: 'manager'; id: string; label: string; cost: number }
-  | { kind: 'done'; label: string };
+  /** Everything bought: grow until a sale is worth it. `have` / `need` are reputation points. */
+  | { kind: 'sell'; label: string; have: number; need: number };
 
 export function nextGoal(state: GameState, config: EconomyConfig = economy): Goal {
   const device = config.devices.find((d) => !state.devices[d.id]?.unlocked);
@@ -28,7 +30,10 @@ export function nextGoal(state: GameState, config: EconomyConfig = economy): Goa
   if (tool) return { kind: 'tool', id: tool.id, label: `Buy the ${tool.name.toLowerCase()}`, cost: tool.cost };
   const manager = missingManager(state, config);
   if (manager) return manager;
-  return { kind: 'done', label: 'Every device unlocked!' };
+  const have = pendingReputation(state, config);
+  const need = suggestedGain(state, config);
+  const label = have >= need ? `Sell to a chain for +${have} reputation` : `Grow, then sell to a chain for +${need} reputation`;
+  return { kind: 'sell', label, have, need };
 }
 
 /** First open location (with devices) that has no manager yet. */

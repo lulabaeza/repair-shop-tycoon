@@ -83,6 +83,7 @@ export class UpgradePanel {
     /** Coins as the player sees them (the HUD holds back coins still flying). */
     private readonly displayedCoins: () => number,
     private readonly openMap: () => void,
+    private readonly openSell: () => void,
   ) {
     panel.replaceChildren();
 
@@ -273,7 +274,12 @@ export class UpgradePanel {
 
   private onGoal(): void {
     const goal = this.goal;
-    if (!goal || goal.kind === 'done' || goal.kind === 'tool') return;
+    if (!goal || goal.kind === 'tool') return;
+    if (goal.kind === 'sell') {
+      this.sound.play('click');
+      this.openSell();
+      return;
+    }
     if (goal.kind === 'location') {
       this.sound.play('click');
       this.openMap();
@@ -332,9 +338,10 @@ export class UpgradePanel {
     const goal = nextGoal(state);
     this.goal = goal;
     this.set('goal', (v) => (this.goalText.textContent = v), goal.label);
-    if (goal.kind === 'done') {
-      this.set('goalNum', (v) => (this.goalNumbers.textContent = v), '');
-      this.set('goalBar', (v) => (this.goalBar.style.width = v), '100%');
+    if (goal.kind === 'sell') {
+      const ready = goal.have >= goal.need;
+      this.set('goalNum', (v) => (this.goalNumbers.textContent = v), ready ? 'Ready!' : `${goal.have} / ${goal.need} ★`);
+      this.set('goalBar', (v) => (this.goalBar.style.width = v), `${Math.min(100, (goal.have / goal.need) * 100).toFixed(1)}%`);
     } else {
       const ready = coins >= goal.cost;
       this.set('goalNum', (v) => (this.goalNumbers.textContent = v), ready ? 'Ready!' : `${formatNumber(coins)} / ${formatNumber(goal.cost)}`);

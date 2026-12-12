@@ -66,7 +66,7 @@ export class Persistence {
       if (!document.hidden) this.save();
     }, AUTOSAVE_MS);
     game.on((e) => {
-      if (e.type === 'bought') this.save();
+      if (e.type === 'bought' || e.type === 'sold') this.save();
     });
     document.addEventListener('visibilitychange', () => {
       if (document.hidden) {

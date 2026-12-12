@@ -32,6 +32,7 @@ function midGame(): GameState {
   const s = createInitialState();
   s.coins = 12345.678;
   s.lifetimeEarnings = 99999;
+  s.totalEarnings = 99999;
   s.playTimeSeconds = 1234.5;
   s.devices['smartphone'] = { unlocked: true, technicians: 30 };
   s.devices['tablet'] = { unlocked: true, technicians: 12 };

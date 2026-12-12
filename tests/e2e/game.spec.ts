@@ -3,6 +3,7 @@
  * Balance numbers come from economy.json, never hard-coded here.
  */
 import { economy } from '../../src/core/config';
+import { earningsForReputation } from '../../src/core/prestige';
 import { SAVE_KEY } from '../../src/core/save';
 import {
   expect,
@@ -97,4 +98,48 @@ test('a hand repair pays and, when the rolls win, finds parts', async ({ page })
   await page.waitForFunction(() => !(window as any).__closeup.isOpen, undefined, { timeout: 10_000 });
   await expect(page.locator('.workshop-btn')).toBeVisible();
   await expect(page.locator('.toast')).toContainText('salvaged a part');
+});
+
+test('selling to a chain: goal card → offer → confirm → a fresh run that keeps reputation and gadgets', async ({ page }) => {
+  // Everything bought, and enough earned for a sale the game suggests.
+  const s = freshState();
+  for (const d of economy.devices) s.devices[d.id] = { unlocked: true, technicians: 10 };
+  for (const l of economy.locations) {
+    s.locations[l.id] = { unlocked: true };
+    s.managers[l.id] = true;
+  }
+  for (const t of economy.tools) s.tools[t.id] = true;
+  s.gadgets['custom-charger'] = true;
+  const points = economy.prestige.firstSuggestedReputation + 3;
+  s.totalEarnings = s.lifetimeEarnings = earningsForReputation(points);
+  s.coins = 1e9;
+  await seedSave(page, s);
+  await openGame(page);
+
+  const goal = page.locator('.goal');
+  await expect(goal).toContainText(`Sell to a chain for +${points} reputation`);
+  await expect(goal).toContainText('Ready!');
+  await goal.click();
+
+  const sheet = page.locator('.modal-card.sell');
+  await expect(sheet).toContainText(`★ ${points}`);
+  await expect(sheet).toContainText('This is a great time to sell.');
+  await sheet.getByRole('button', { name: `Sell for +${points} reputation` }).click();
+  // Asks once more inside the sheet; "Keep playing" backs out without selling.
+  await sheet.getByRole('button', { name: 'Keep playing' }).click();
+  expect(await page.evaluate(() => (window as any).__game.state.timesSold)).toBe(0);
+  await sheet.getByRole('button', { name: `Sell for +${points} reputation` }).click();
+  await sheet.getByRole('button', { name: 'Sell', exact: true }).click();
+
+  await expect(sheet).toBeHidden();
+  await expect(page.locator('.toast')).toContainText(`Sold! +${points} reputation`);
+  const after = await page.evaluate(() => (window as any).__game.state);
+  expect(after).toMatchObject({ reputation: points, timesSold: 1, coins: 0, currentLocation: 'kitchen-table' });
+  expect(after.gadgets['custom-charger']).toBe(true);
+  expect(after.devices['tablet'].unlocked).toBe(false);
+  await expect(page.locator('.coins-value')).toHaveText('0');
+  await expect(page.locator('.goal-text')).toContainText('Unlock the tablet');
+  // The map shows the reputation you now have.
+  await page.locator('.map-btn').click();
+  await expect(page.locator('.sell-card')).toContainText(`★ ${points} reputation`);
 });

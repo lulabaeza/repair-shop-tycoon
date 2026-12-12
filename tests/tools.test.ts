@@ -62,7 +62,7 @@ describe('next goal', () => {
     for (const t of economy.tools) s.tools[t.id] = true;
     expect(nextGoal(s)).toMatchObject({ kind: 'manager', id: 'storefront' });
     s.managers['storefront'] = true;
-    expect(nextGoal(s).kind).toBe('done');
+    expect(nextGoal(s)).toMatchObject({ kind: 'sell', have: 0, need: economy.prestige.firstSuggestedReputation });
   });
 });
 

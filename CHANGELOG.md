@@ -70,3 +70,14 @@
 - 157 tests (new `tests/workshop.test.ts`, config and save cases).
 - Browser tests with Playwright (`npm run e2e`): 4 smoke tests at phone size (new shop + save, v3 save migration with offline parts, building a gadget raises income as shown, a hand repair with finds). They fail on any console error.
 - Fix: tapping the table while the device and "Tap to repair" bubble were still popping in left their animations running on destroyed sprites (the animation was dropped with a console error).
+
+## M8 — Prestige: sell to a chain (2026-12-12)
+
+- `src/core/prestige.ts`: reputation from all-time earnings (`floor(sqrt(totalEarnings / divisor))`), pending reputation, next point, `canSell`, the suggested sale size, and `sellToChain` (keeps reputation, all-time earnings, gadgets and parts; resets the rest).
+- Save v5: `totalEarnings` (all runs) and `timesSold`; v4 saves migrate with `totalEarnings = lifetimeEarnings`.
+- `Game.sell()` resets the shop flow, boost and repair session and emits `sold`; the game saves right away and the shop scene rebuilds.
+- "Sell to a chain" sheet (`src/ui/sell.ts`): reputation now vs after selling with the income bonus, advice on when a sale is a great one, the next point, what you keep and what starts over, and a second in-sheet confirmation. Opened from a new card at the bottom of the map and from the goal card.
+- Goal card: once everything is bought, the next goal is "Sell to a chain for +N reputation" with progress toward the suggested size.
+- Balance: prestige divisor 1e6 → 2e9; first sale suggested at 50 reputation (goal-follower: 2 days 2 h), later ones at +50% reputation. A two-day sale gives 48 reputation (+96%), and run 2 reaches run 1's peak in 0.51x the time.
+- Simulation: start from any state and stop at an earnings target; `prestigeCheck()` and `npm run simulate -- --prestige` time run 2 against run 1; the goal report shows when a sale is first suggested.
+- Tests: `tests/prestige.test.ts` (formula, sale, no farming, bonus applied, migration, pacing in the sim), config checks for the new fields, and an e2e test for the whole sell flow.

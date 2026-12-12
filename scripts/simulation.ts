@@ -34,6 +34,7 @@ import { nextGoal } from '../src/core/goals';
 import { createInitialState, type GameState } from '../src/core/state';
 import { tick } from '../src/core/tick';
 import { addParts, craftGadget, rarePart } from '../src/core/workshop';
+import { earningsForReputation, sellToChain, suggestedGain } from '../src/core/prestige';
 
 export type PlayerStyle = 'goal' | 'active' | 'no-boost' | 'idle';
 
@@ -43,6 +44,10 @@ export interface SimOptions {
   /** Times (seconds) at which to record a snapshot. */
   checkpoints: number[];
   config: EconomyConfig;
+  /** Start from this state (e.g. right after selling) instead of a new game. */
+  initial?: GameState;
+  /** Stop once this run's earnings reach this (recorded as firsts['peak']). */
+  stopAtLifetime?: number;
 }
 
 export interface SimEvent {
@@ -189,14 +194,15 @@ function goalOption(s: GameState, config: EconomyConfig): Option | null {
       return { key: `manager:${g.id}`, label: g.label, cost: g.cost, apply: (x) => hireManager(x, g.id, config) };
     case 'tool':
       return { key: `tool:${g.id}`, label: g.label, cost: g.cost, apply: (x) => buyTool(x, g.id, config) };
-    case 'done':
-      return null;
+    case 'sell':
+      return null; // the sim never sells by itself; prestigeCheck does
+
   }
 }
 
 export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
   const { config, player, maxSeconds } = opts;
-  let s = createInitialState(config);
+  let s = opts.initial ?? createInitialState(config);
   let t = 0;
   const firsts: Record<string, number> = {};
   const events: SimEvent[] = [];
@@ -214,6 +220,12 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
   for (const l of config.locations) {
     if (l.unlockCost > 0) lifetimeMarks.push({ key: `earned:${l.id}`, value: l.unlockCost });
   }
+  if (opts.stopAtLifetime !== undefined) lifetimeMarks.push({ key: 'peak', value: opts.stopAtLifetime });
+  // First run: when the game starts suggesting a sale ("first prestige worth it").
+  if (!opts.initial) {
+    lifetimeMarks.push({ key: 'sale-suggested', value: earningsForReputation(config.prestige.firstSuggestedReputation, config) });
+  }
+  const stopped = () => firsts['peak'] !== undefined;
 
   const mark = (key: string, label: string, at = t) => {
     if (firsts[key] !== undefined) return;
@@ -322,7 +334,7 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
   };
 
   let guard = 0;
-  while (t < maxSeconds && guard++ < 2_000_000) {
+  while (t < maxSeconds && !stopped() && guard++ < 2_000_000) {
     if (player === 'goal') {
       const goal = goalOption(s, config);
       if (goal) {
@@ -377,4 +389,46 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
   }
 
   return { firsts, events, snapshots, purchases, final: s };
+}
+
+export interface PrestigeCheck {
+  /** When run 1 sold (seconds of play). */
+  saleAt: number;
+  /** Run 1's earnings at the sale: the peak run 2 has to reach. */
+  peak: number;
+  /** Reputation the sale gave. */
+  reputation: number;
+  /** Seconds run 2 took to earn `peak` (undefined if it didn't within 2× saleAt). */
+  run2Seconds: number | undefined;
+  /** run2Seconds / saleAt: the target is pacingTargets.laterRunSpeedup. */
+  ratio: number | undefined;
+  /** When run 2 reaches the game's suggestion for its own sale (undefined if not within 7 days). */
+  run2SuggestedSaleSeconds: number | undefined;
+}
+
+/**
+ * Play a first run for `saleAt` seconds, sell to a chain, and time how long the second run
+ * takes to earn as much as the first did ("reaches the first run's peak").
+ */
+export function prestigeCheck(saleAt: number, player: PlayerStyle = 'goal', config: EconomyConfig = economy): PrestigeCheck {
+  const run1 = simulate(defaultSimOptions({ player, maxSeconds: saleAt, checkpoints: [], config }));
+  const peak = run1.final.lifetimeEarnings;
+  const sold = sellToChain(run1.final, config);
+  const run2 = simulate(
+    defaultSimOptions({ player, maxSeconds: saleAt * 2, checkpoints: [], config, initial: sold, stopAtLifetime: peak }),
+  );
+  const run2Seconds = run2.firsts['peak'];
+  // Run 2's own suggested sale: its earnings must lift reputation by suggestedGain.
+  const target = earningsForReputation(sold.reputation + suggestedGain(sold, config), config) - sold.totalEarnings;
+  const run2Long = simulate(
+    defaultSimOptions({ player, maxSeconds: 7 * 86400, checkpoints: [], config, initial: sold, stopAtLifetime: target }),
+  );
+  return {
+    saleAt,
+    peak,
+    reputation: sold.reputation,
+    run2Seconds,
+    ratio: run2Seconds === undefined ? undefined : run2Seconds / saleAt,
+    run2SuggestedSaleSeconds: run2Long.firsts['peak'],
+  };
 }

@@ -9,6 +9,8 @@ import { formatNumber } from '../core/format';
 import type { Game } from '../core/game';
 import { LOCATION_CONTENT } from '../data/devices';
 import { button, el, openModal, type ModalHandle } from './modal';
+import { pendingReputation } from '../core/prestige';
+import { bonusText } from './sell';
 import { showToast } from './toast';
 
 export interface MapDeps {
@@ -20,6 +22,8 @@ export interface MapDeps {
   buy: (cost: number, action: () => boolean, sound: 'unlock') => boolean;
   /** A new location has just opened and the player is there: celebrate. */
   onOpened: () => void;
+  /** Open the "Sell to a chain" sheet. */
+  openSell: () => void;
 }
 
 interface Card {
@@ -32,6 +36,8 @@ interface Card {
 export class MapSheet {
   private modal: ModalHandle | null = null;
   private cards: Card[] = [];
+  private sellInfo: HTMLElement | null = null;
+  private sellLast = '';
 
   constructor(private readonly deps: MapDeps) {}
 
@@ -55,6 +61,22 @@ export class MapSheet {
     modal.card.append(head);
 
     this.cards = economy.locations.map((location) => this.makeCard(location));
+
+    // Where prestige happens: the chain's offer, at the bottom of the map.
+    const sell = el('div', 'map-card sell-card');
+    const art = el('span', 'map-art map-art-chain');
+    art.setAttribute('aria-hidden', 'true');
+    art.append(el('i', 'a'), el('i', 'b'), el('i', 'c'));
+    const body = el('div', 'row-body');
+    this.sellInfo = el('span', 'row-meta');
+    body.append(el('span', 'row-name', 'Sell to a chain'), this.sellInfo);
+    const b = button('buy-btn map-btn-go', 'See offer', () => {
+      this.deps.sound.play('click');
+      this.deps.openSell();
+    });
+    sell.append(art, body, b);
+    modal.card.append(sell);
+    this.sellLast = '';
     this.update();
   }
 
@@ -95,6 +117,15 @@ export class MapSheet {
     if (!this.modal) return;
     const state = this.deps.game.state;
     const coins = this.deps.displayedCoins();
+
+    if (this.sellInfo) {
+      const pending = pendingReputation(state);
+      const text = `★ ${formatNumber(state.reputation)} reputation (${bonusText(state.reputation)} income)${pending > 0 ? ` · +${pending} if you sell now` : ''}`;
+      if (text !== this.sellLast) {
+        this.sellLast = text;
+        this.sellInfo.textContent = text;
+      }
+    }
     for (const card of this.cards) {
       const { id, unlockCost } = card.location;
       const open = state.locations[id]?.unlocked === true;

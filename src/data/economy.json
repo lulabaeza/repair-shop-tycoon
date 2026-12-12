@@ -162,10 +162,13 @@
   "prestige": {
     "name": "Sell to a chain",
     "currency": "reputation",
-    "divisor": 1000000,
-    "formula": "floor(sqrt(lifetimeEarnings / divisor))",
+    "divisor": 2000000000,
+    "formula": "floor(sqrt(totalEarnings / divisor)), totalEarnings = coins earned across all runs",
     "incomeBonusPerPoint": 0.02,
-    "minimumReputationToOffer": 1
+    "minimumReputationToOffer": 1,
+    "_suggestNote": "When the game suggests selling (goal card): first sale once it would give firstSuggestedReputation; later sales once the new points are at least laterSuggestedGain x the reputation already owned. Selling is allowed from minimumReputationToOffer.",
+    "firstSuggestedReputation": 50,
+    "laterSuggestedGain": 0.5
   },
   "manualRepair": {
     "_note": "Hand repairs in the close-up. A repair is paced by the player's taps; payout comes from the device.",
@@ -176,7 +179,7 @@
     "firstTechnicianMinutes": 3,
     "storefrontMinutes": [30, 45],
     "mallKioskMinutes": [90, 150],
-    "firstPrestigeDays": [2, 3],
+    "firstPrestigeDays": [1.75, 2.25],
     "laterRunSpeedup": 0.5
   }
 }

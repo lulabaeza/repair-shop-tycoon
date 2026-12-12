@@ -18,6 +18,7 @@ import { Hud } from './ui/hud';
 import { UpgradePanel } from './ui/upgradePanel';
 import { MapSheet } from './ui/map';
 import { WorkshopSheet } from './ui/workshop';
+import { bonusText, SellSheet } from './ui/sell';
 import { openSettings } from './ui/settings';
 import { shouldWelcome, showWelcomeBack } from './ui/welcomeBack';
 import { isModalOpen } from './ui/modal';
@@ -56,7 +57,26 @@ async function start(): Promise<void> {
     () => map.open(),
     () => workshop.open(),
   );
-  const panel: UpgradePanel = new UpgradePanel(appEl, requireEl('panel'), game, sound, () => hud.displayedCoins, () => map.open());
+  const panel: UpgradePanel = new UpgradePanel(
+    appEl,
+    requireEl('panel'),
+    game,
+    sound,
+    () => hud.displayedCoins,
+    () => map.open(),
+    () => sellSheet.open(),
+  );
+  const sellSheet = new SellSheet({
+    app: appEl,
+    game,
+    sound,
+    onSold: (gained, reputation) => {
+      hud.releaseAll();
+      sound.play('unlock');
+      celebrateOpening();
+      showToast(appEl, `Sold! +${gained} reputation. Every shop you open now earns ${bonusText(reputation)} more.`, 5000);
+    },
+  });
   const map = new MapSheet({
     app: appEl,
     game,
@@ -64,6 +84,7 @@ async function start(): Promise<void> {
     displayedCoins: () => hud.displayedCoins,
     buy: (cost, action, name) => panel.buy(cost, action, name),
     onOpened: () => celebrateOpening(),
+    openSell: () => sellSheet.open(),
   });
   const workshop = new WorkshopSheet({ app: appEl, game, sound, onBuilt: () => celebrateOpening() });
   // The first part ever found: point at the workshop button that just appeared.
@@ -191,6 +212,7 @@ async function start(): Promise<void> {
     panel.update();
     map.update();
     workshop.update();
+    sellSheet.update();
   });
 
   if (import.meta.env.DEV) {

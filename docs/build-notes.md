@@ -73,7 +73,12 @@ and `docs/decisions.md`. Keep this file short; add a rule when a mistake was mad
 
 ## Status
 
-M7 (salvage and crafting) done and checked in the browser at 390×844. Next is M8 (prestige).
+M8 (prestige: sell to a chain) done and checked in the browser at 390×844. Next is M9.
+
+- Prestige rules are `src/core/prestige.ts`; the sheet is `src/ui/sell.ts`, the map card is at the bottom
+  of `src/ui/map.ts`. `Game.sell()` emits `sold`; persistence saves on it and the shop scene rebuilds.
+- Reputation counts `totalEarnings` (all runs), not `lifetimeEarnings` (this run only).
+- `npm run simulate -- --prestige` checks the run-2 speed-up; `prestigeCheck()` in `scripts/simulation.ts`.
 
 - Per-location backdrop art is in `src/render/locations.ts`; the map sheet is `src/ui/map.ts`.
 - The scene reads the top safe-area inset (`safeTop`): place new wall decor at `f.top + …`.
@@ -82,5 +87,4 @@ M7 (salvage and crafting) done and checked in the browser at 390×844. Next is M
   `__game.random = () => 0` forces a find on the next hand repair.
 - The bench that runs at 2x is `game.boostedDeviceId()` (player tap, else the robot). Use it, not `game.boost`.
 - Long modal sheets: give children `flex-shrink: 0` (see `.workshop > *`) or text overlaps when it scrolls.
-- M8 must decide what selling keeps of parts and gadgets (see decisions.md).
 - Still to confirm by a person: storefront opens in 30–45 minutes of real play.

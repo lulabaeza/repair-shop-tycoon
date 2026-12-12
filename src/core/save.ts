@@ -52,6 +52,15 @@ const MIGRATIONS: Record<number, (save: Json) => Json> = {
     const state = (save['state'] ?? {}) as Json;
     return { ...save, saveVersion: 4, state: { ...state, saveVersion: 4, parts: {}, gadgets: {}, salvageProgress: {} } };
   },
+  // v4 → v5 (M8): all-time earnings (so far only one run: this run's earnings) and sales count.
+  4: (save) => {
+    const state = (save['state'] ?? {}) as Json;
+    return {
+      ...save,
+      saveVersion: 5,
+      state: { ...state, saveVersion: 5, totalEarnings: state['lifetimeEarnings'] ?? 0, timesSold: 0 },
+    };
+  },
 };
 
 function isObj(v: unknown): v is Json {
@@ -90,7 +99,10 @@ function normalizeState(raw: unknown, config: EconomyConfig): GameState {
     lifetimeEarnings: count(raw['lifetimeEarnings'], 'lifetimeEarnings'),
     playTimeSeconds: count(raw['playTimeSeconds'], 'playTimeSeconds'),
     reputation: count(raw['reputation'], 'reputation', true),
+    timesSold: count(raw['timesSold'], 'timesSold', true),
   };
+  // All-time earnings can never be below this run's.
+  state.totalEarnings = Math.max(count(raw['totalEarnings'], 'totalEarnings'), state.lifetimeEarnings);
   for (const d of config.devices) {
     const v = devicesIn[d.id];
     if (v === undefined) continue;

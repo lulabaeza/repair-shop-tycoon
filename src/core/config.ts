@@ -87,7 +87,12 @@ export interface PrestigeConfig {
   divisor: number;
   formula: string;
   incomeBonusPerPoint: number;
+  /** Selling is possible once it would give at least this much reputation. */
   minimumReputationToOffer: number;
+  /** The goal card suggests the first sale once it would give this much reputation. */
+  firstSuggestedReputation: number;
+  /** Later sales are suggested once the new points are at least this × the reputation owned. */
+  laterSuggestedGain: number;
 }
 
 export interface ManualRepairConfig {
@@ -345,7 +350,9 @@ function parsePrestige(v: unknown): PrestigeConfig {
     divisor: num(o, 'divisor', p, { gt: 0 }),
     formula: str(o, 'formula', p),
     incomeBonusPerPoint: num(o, 'incomeBonusPerPoint', p, { min: 0 }),
-    minimumReputationToOffer: num(o, 'minimumReputationToOffer', p, { min: 0, integer: true }),
+    minimumReputationToOffer: num(o, 'minimumReputationToOffer', p, { min: 1, integer: true }),
+    firstSuggestedReputation: num(o, 'firstSuggestedReputation', p, { min: 1, integer: true }),
+    laterSuggestedGain: num(o, 'laterSuggestedGain', p, { gt: 0 }),
   };
 }
 

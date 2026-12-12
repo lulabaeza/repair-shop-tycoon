@@ -119,6 +119,10 @@ export class ShopScene {
     this.bench.on('pointerdown', () => {
       if (this.canTapBench()) this.deps.onBenchTap();
     });
+    // Sold to a chain: everything on screen belongs to the old run. Start the scene afresh.
+    deps.game.on((e) => {
+      if (e.type === 'sold' && this.geo) this.layout(this.size.w, this.size.h);
+    });
     // A technician set a part aside: show it above their bench.
     deps.game.on((e) => {
       if (e.type !== 'salvaged' || e.source !== 'bench') return;

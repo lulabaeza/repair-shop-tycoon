@@ -15,10 +15,15 @@ import {
 } from './economy';
 import { getDeviceState, getLocationState, type GameState } from './state';
 
-/** Add earned coins (counts toward lifetime earnings). */
+/** Add earned coins (counts toward this run's and all-time earnings). */
 export function earn(state: GameState, amount: number): GameState {
   if (!(amount > 0)) return state;
-  return { ...state, coins: state.coins + amount, lifetimeEarnings: state.lifetimeEarnings + amount };
+  return {
+    ...state,
+    coins: state.coins + amount,
+    lifetimeEarnings: state.lifetimeEarnings + amount,
+    totalEarnings: state.totalEarnings + amount,
+  };
 }
 
 function spend(state: GameState, cost: number): GameState {

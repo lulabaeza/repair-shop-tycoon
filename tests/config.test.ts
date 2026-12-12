@@ -79,6 +79,9 @@ describe('economy.json loader', () => {
       ['gadget that does nothing', (j) => (j.gadgets[0].effect.multiplier = 1), /effect\.multiplier must be > 1/],
       ['unknown gadget effect', (j) => (j.gadgets[0].effect.kind = 'teleport'), /effect\.kind must be/],
       ['duplicate gadget', (j) => (j.gadgets[1].id = j.gadgets[0].id), /gadgets has duplicate id/],
+      ['sale offered at 0 reputation', (j) => (j.prestige.minimumReputationToOffer = 0), /minimumReputationToOffer must be >= 1/],
+      ['fractional first suggestion', (j) => (j.prestige.firstSuggestedReputation = 2.5), /firstSuggestedReputation must be an integer/],
+      ['zero later suggestion', (j) => (j.prestige.laterSuggestedGain = 0), /laterSuggestedGain must be > 0/],
       ['bad pacing range', (j) => (j.pacingTargets.storefrontMinutes = [45, 30]), /storefrontMinutes\[1\] must be >= 45/],
     ];
 
