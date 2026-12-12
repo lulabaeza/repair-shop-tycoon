@@ -22,7 +22,7 @@ Income per second for one device type:
 income/s = (payout / repairTimeSeconds) * technicians * speedMultiplier * (1 + reputation * incomeBonusPerPoint)
 ```
 
-- `speedMultiplier` doubles at each milestone (owning 10, 25, 50, 100 technicians of that device), times any tool or crafted-gadget bonuses.
+- `speedMultiplier` doubles at each milestone (owning 10, 25, 50, 100 technicians of that device), times any tool or crafted-gadget bonuses (and the manager perk at that location).
 - Manual tapping on a technician's bench: `manualTapBoostMultiplier` (2x) while tapping.
 
 ## Offline earnings
@@ -66,15 +66,31 @@ Assumes 10 technicians on the newest device and ignores income from older device
 | Laptop | 750,000 | 3,000 | 36.5 |
 | Game console | 7,500,000 | 16,666.7 | 78.1 |
 
-Targets: first upgrade within 30 s, first technician within 3 min, storefront in 30 to 45 min, first prestige worth it after 2 to 3 days, each later run reaches the previous peak in about half the time.
+The unlock costs in this table are the original sheet values; M6 raised them ×8 (see `docs/decisions.md`). The "unlocks at" column is still the pacing reference, and the goal-follower simulation now matches it closely.
+
+Targets: first upgrade within 30 s, first technician within 3 min, storefront in 30 to 45 min, mall kiosk in 90 to 150 min (added in M6), first prestige worth it after 2 to 3 days, each later run reaches the previous peak in about half the time. Targets are measured with the **goal-follower** simulation (below).
 
 ## Balance check (build this in milestone 2)
 
 Write `scripts/simulate.ts`: a headless simulation that plays the game with a simple greedy strategy (always buy the cheapest upgrade with the best income-per-cost) and prints when each device, location and the first prestige unlock. Run it after every balance change and compare against the targets above.
 
+Player styles (`npm run simulate -- --goal | --idle | --no-boost`, default active):
+- **goal** (reference since M6): follows the next-goal card, buys the goal when it can, and meanwhile only buys what gets it there sooner. Closest to a real player.
+- **active / no-boost / idle**: greedy (time to afford + payback). Useful as stress checks; they come out about 3× slower than the goal-follower because they put off unlocks.
+
 ## Placeholders still to tune
 
-- Storefront unlock cost (1,500,000, tuned with the simulation in M2 and M4) and mall kiosk (25,000,000)
-- Manager costs
-- Tool upgrades and crafted-gadget bonuses
-- Salvage drop rates (suggest: 10% chance of a common part per repair, 1% rare)
+- Device and location unlock costs (×8 in M6; storefront 12M, mall kiosk 200M, Desktop PC 800M). Confirm in real play.
+- Manager costs and the +10% manager perk
+- Tool upgrades and crafted-gadget bonuses (gadgets ×1.5 per device, ×1.1 shop-wide since M7)
+- Salvage rates (M7: hand repair 30% common / 2% rare; each staffed bench one part per 4 min) and gadget recipes
+
+## Salvage and crafting (M7)
+
+```
+hand repair:  common part with handDropChance, rare part with rareDropChance (independent rolls)
+bench:        one common part every benchSalvageSeconds per staffed bench, cycling the device's salvage list
+income/s:     … × gadgetMultiplier(device)   (product of owned gadgets for that device and shop-wide ones)
+```
+
+Bench salvage also runs offline for managed locations (same capped seconds as offline earnings).

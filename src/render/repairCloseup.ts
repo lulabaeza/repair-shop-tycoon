@@ -15,7 +15,9 @@ import { DEVICE_CONTENT, REPAIR_STEPS, type StepKind } from '../data/devices';
 import { buildDeviceArt, type DeviceArt, type Pose } from './deviceArt';
 import { palette } from './palette';
 import type { Particles } from './particles';
-import { makeCoin } from './shapes';
+import { rarePart } from '../core/workshop';
+import { PART_CONTENT } from '../data/workshop';
+import { makeCoin, makePartIcon } from './shapes';
 import { ease, lerp, type Tweener } from './tween';
 
 /** Where flying coins go, and how the HUD learns they've landed. */
@@ -74,9 +76,14 @@ export class RepairCloseup {
   private haloPop = 0;
   private finishing = false;
   private line = '';
+  /** Parts this repair dropped (set when the last step is tapped, shown at power-on). */
+  private found: string[] = [];
 
   constructor(private readonly deps: CloseupDeps) {
     this.root.visible = false;
+    deps.game.on((e) => {
+      if (e.type === 'salvaged' && e.source === 'hand') this.found = e.finds.map((f) => f.part);
+    });
     this.bg.eventMode = 'static';
     this.bg.on('pointerdown', (e: FederatedPointerEvent) => this.wrongTap(e.global));
     this.stepLabel = new Text({
@@ -108,6 +115,7 @@ export class RepairCloseup {
     this.line = lines[Math.floor(Math.random() * lines.length)] ?? '';
     this.finishing = false;
     this.idle = 0;
+    this.found = [];
     this.root.visible = true;
     this.build();
     const gen = ++this.gen;
@@ -751,7 +759,7 @@ export class RepairCloseup {
     await tw.to({ owner: this, duration: 360, ease: ease.outBack, update: (t) => def.face.scale.set(t) });
     if (gen !== this.gen) return;
     this.updateTexts();
-    await this.flyCoins(center, gen);
+    await Promise.all([this.flyCoins(center, gen), this.showFound(center, gen)]);
     if (gen !== this.gen) return;
     await tw.wait(260, this);
     if (gen !== this.gen) return;
@@ -810,6 +818,53 @@ export class RepairCloseup {
       );
     }
     await Promise.all(flights);
+  }
+
+  /** Salvaged parts hop out of the device and hang above it with a "Found …!" label. */
+  private async showFound(from: PointData, gen: number): Promise<void> {
+    const parts = this.found;
+    this.found = [];
+    if (parts.length === 0) return;
+    const tw = this.deps.tweener;
+    await tw.wait(250, this);
+    if (gen !== this.gen) return;
+    const size = Math.max(34, Math.min(56, this.w * 0.11));
+    const gap = size * 1.5;
+    const y = Math.max(this.h * 0.2, from.y - this.h * 0.24);
+    const names = parts.map((p) => PART_CONTENT[p]?.singular ?? p);
+    const label = new Text({
+      text: `Found ${names.map((n) => (/^[aeiou]/i.test(n) ? `an ${n}` : `a ${n}`)).join(' and ')}!`,
+      style: { fontFamily: 'Nunito', fontWeight: '800', fontSize: 20, fill: palette.uiText, stroke: { color: palette.uiPanel, width: 5 } },
+    });
+    label.anchor.set(0.5, 0);
+    label.position.set(this.w / 2, y + size * 0.75);
+    label.alpha = 0;
+    this.fx.addChild(label);
+    this.deps.sound.play('snap');
+    const hops = parts.map((part, i) => {
+      const content = PART_CONTENT[part];
+      const icon = makePartIcon(content?.shape ?? 'chip', parseInt((content?.color ?? '#F2C14E').slice(1), 16), size);
+      icon.position.set(from.x, from.y);
+      this.fx.addChild(icon);
+      const tx = this.w / 2 + (i - (parts.length - 1) / 2) * gap;
+      if (part === rarePart()) {
+        this.deps.particles.burst(tx, y, { count: 16, colors: [palette.coin, palette.uiPanel], speed: 260, size: 4, gravity: 200, shape: 'chip' });
+      }
+      return tw.to({
+        owner: this,
+        duration: 520,
+        ease: ease.outBack,
+        update: (t) => {
+          if (icon.destroyed) return;
+          icon.position.set(lerp(from.x, tx, t), lerp(from.y, y, t) - Math.sin(t * Math.PI) * size);
+          icon.rotation = (1 - t) * 2.5;
+          label.alpha = t;
+        },
+      });
+    });
+    await Promise.all(hops);
+    if (gen !== this.gen) return;
+    await tw.wait(700, this);
   }
 
   /** Leave the close-up. `completed` = repair finished (customer leaves happy). */

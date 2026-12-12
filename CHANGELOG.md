@@ -47,3 +47,26 @@
 - Settings sheet (gear button): sound on/off (remembered), copy your save code, load a save code with an in-game "Replace this shop?" confirm.
 - Debug panel: "Away 10 min / 1 h / 9 h" buttons.
 - Tests for save round-trip, v1 migration, broken saves, save codes, offline math and managers (115 total).
+
+## M6 — Locations (2026-12-12)
+
+- Three locations in order: kitchen table, storefront (12M), mall kiosk (200M), each with its own scene, benches, customers and manager.
+- Map sheet (new HUD button): a card per location with income/s, manager, and Go / Open. Opening one celebrates and takes you there.
+- The workbench and manager row show the current location; tools stay shop-wide. The next-goal card stays global and tapping it goes to the goal.
+- Device #6, the Desktop PC, at the mall kiosk, with its own close-up. Manager perk: +10% income at that location.
+- Rebalance (goal-follower simulation: storefront 35 min, kiosk 1 h 51). Save v3 (current location).
+- A new location gets customers with devices from your other shops until its first device is unlocked.
+- Shop scene respects the iPhone notch (wall decor moves below the HUD).
+
+## M7 — Salvage and crafting (2026-12-12)
+
+- Parts: screws, screens, batteries, chips and the rare vintage chip. Each device drops its own two kinds.
+- Hand repairs find a part 30% of the time (vintage chip 2%, hand repairs only): parts hop out of the device at power-on with "Found a screen!".
+- Every staffed bench sets a part aside every 4 minutes ("+1 screw" pops over the bench), and keeps doing it while you're away at managed locations. The welcome-back modal counts them.
+- Workshop (new toolbox button, appears with the first part): parts shelf and 8 gadgets with recipes, what they do and the income they add right now. A badge counts gadgets ready to build.
+- Gadgets: one per device (×1.5 that device), shop radio (all income ×1.1), homemade robot (sits on your best bench and keeps it at 2x while you play).
+- Core: `src/core/workshop.ts` (drops, bench salvage, crafting, robot), `gadgetMultiplier` in income, hand payout and speed; `tickDetailed`/`stepFixed` report bench finds; `salvaged` game event. Save v4 (parts, gadgets, bench progress) with migration from v3.
+- Simulation counts bench salvage, expected hand drops and crafting (goal-follower: storefront 34 min, kiosk 1 h 39).
+- 157 tests (new `tests/workshop.test.ts`, config and save cases).
+- Browser tests with Playwright (`npm run e2e`): 4 smoke tests at phone size (new shop + save, v3 save migration with offline parts, building a gadget raises income as shown, a hand repair with finds). They fail on any console error.
+- Fix: tapping the table while the device and "Tap to repair" bubble were still popping in left their animations running on destroyed sprites (the animation was dropped with a console error).

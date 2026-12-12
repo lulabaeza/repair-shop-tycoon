@@ -16,9 +16,10 @@ describe('economy.json loader', () => {
       'flip-phone',
       'laptop',
       'game-console',
+      'desktop-pc',
     ]);
     expect(economy.locations.map((l) => l.id)).toEqual(['kitchen-table', 'storefront', 'mall-kiosk']);
-    expect(economy.global.costGrowthPerPurchase).toBe(1.15);
+    expect(economy.global.costGrowthPerPurchase).toBe(1.2);
     expect(economy.pacingTargets.storefrontMinutes).toEqual([30, 45]);
   });
 
@@ -65,6 +66,19 @@ describe('economy.json loader', () => {
       ['zero boost time', (j) => (j.global.boostSecondsPerTap = 0), /boostSecondsPerTap must be > 0/],
       ['missing manualRepair', (j) => delete j.manualRepair, /manualRepair must be an object/],
       ['negative customer pause', (j) => (j.manualRepair.customerArrivalSeconds = -1), /customerArrivalSeconds must be >= 0/],
+      ['device dropping an unknown part', (j) => (j.devices[0].salvage = ['sprocket']), /devices\[0\]\.salvage\[0\] must be a common part id/],
+      ['device dropping the rare part', (j) => (j.devices[0].salvage = ['vintage-chip']), /must be a common part id/],
+      ['device without salvage', (j) => (j.devices[0].salvage = []), /devices\[0\]\.salvage must not be empty/],
+      ['drop chance above 1', (j) => (j.salvage.handDropChance = 1.5), /handDropChance must be <= 1/],
+      ['zero bench salvage time', (j) => (j.salvage.benchSalvageSeconds = 0), /benchSalvageSeconds must be > 0/],
+      ['duplicate part', (j) => (j.salvage.parts[1].id = 'screw'), /salvage\.parts has duplicate id "screw"/],
+      ['recipe with unknown part', (j) => (j.gadgets[0].recipe = { sprocket: 2 }), /gadgets\[0\]\.recipe refers to unknown part "sprocket"/],
+      ['fractional recipe count', (j) => (j.gadgets[0].recipe.screw = 1.5), /recipe\.screw must be an integer/],
+      ['empty recipe', (j) => (j.gadgets[0].recipe = {}), /gadgets\[0\]\.recipe must not be empty/],
+      ['gadget for unknown device', (j) => (j.gadgets[0].effect.device = 'toaster'), /unknown device "toaster"/],
+      ['gadget that does nothing', (j) => (j.gadgets[0].effect.multiplier = 1), /effect\.multiplier must be > 1/],
+      ['unknown gadget effect', (j) => (j.gadgets[0].effect.kind = 'teleport'), /effect\.kind must be/],
+      ['duplicate gadget', (j) => (j.gadgets[1].id = j.gadgets[0].id), /gadgets has duplicate id/],
       ['bad pacing range', (j) => (j.pacingTargets.storefrontMinutes = [45, 30]), /storefrontMinutes\[1\] must be >= 45/],
     ];
 

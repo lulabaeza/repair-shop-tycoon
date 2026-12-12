@@ -1,6 +1,6 @@
 /**
- * Bottom panel: the next goal, then the workbench (hire technicians / unlock devices),
- * the storefront, and tools. Plain HTML. Reads the game state every frame but only touches
+ * Bottom panel: the next goal, then the workbench (hire technicians / unlock devices) and
+ * manager of the location the player is in, and the shop-wide tools. Plain HTML. Reads the game state every frame but only touches
  * the DOM when something visible changed. Unaffordable buttons look faded and do nothing
  * harmful when tapped (a soft "tock").
  */
@@ -8,7 +8,7 @@ import type { SoundManager } from '../audio/sound';
 import type { BuyAmount } from '../core/actions';
 import { economy } from '../core/config';
 import {
-  canUnlockDevice,
+  canUnlockLocation,
   deviceIncomePerSecond,
   managerCost,
   maxAffordableTechnicians,
@@ -18,7 +18,7 @@ import {
 } from '../core/economy';
 import { formatNumber } from '../core/format';
 import type { Game } from '../core/game';
-import { nextGoal } from '../core/goals';
+import { nextGoal, type Goal } from '../core/goals';
 import { DEVICE_CONTENT, TOOL_CONTENT } from '../data/devices';
 import { showToast } from './toast';
 
@@ -71,29 +71,32 @@ export class UpgradePanel {
   private readonly deviceRows: DeviceRow[] = [];
   private readonly toolRows: ToolRow[] = [];
   private readonly managerRows: ManagerRow[] = [];
-  private readonly storeRow: HTMLElement;
-  private readonly storeButton: HTMLButtonElement;
+  private readonly mapHint: HTMLButtonElement;
+  private goal: Goal | null = null;
+  private location = '';
 
   constructor(
     private readonly app: HTMLElement,
-    panel: HTMLElement,
+    private readonly panel: HTMLElement,
     private readonly game: Game,
     private readonly sound: SoundManager,
     /** Coins as the player sees them (the HUD holds back coins still flying). */
     private readonly displayedCoins: () => number,
+    private readonly openMap: () => void,
   ) {
     panel.replaceChildren();
 
-    // Goal card.
-    const goal = h('section', 'card goal');
-    goal.setAttribute('aria-label', 'Next goal');
-    const goalRow = h('div', 'goal-row');
+    // Goal card: tapping it goes to where the goal is.
+    const goal = h('button', 'card goal');
+    goal.type = 'button';
+    goal.addEventListener('click', () => this.onGoal());
+    const goalRow = h('span', 'goal-row');
     goalRow.append(h('span', 'goal-label', 'Next goal'));
     this.goalNumbers = h('span', 'goal-numbers');
     goalRow.append(this.goalNumbers);
     this.goalText = h('span', 'goal-text');
-    const track = h('div', 'goal-track');
-    this.goalBar = h('div', 'goal-bar');
+    const track = h('span', 'goal-track');
+    this.goalBar = h('span', 'goal-bar');
     track.append(this.goalBar);
     goal.append(goalRow, this.goalText, track);
     panel.append(goal);
@@ -123,38 +126,25 @@ export class UpgradePanel {
     head.append(seg);
     panel.append(head);
 
-    // Device rows; the storefront row sits before the first storefront device.
+    // Device rows and managers: all built once, only the current location's are shown.
     const list = h('div', 'rows');
-    let storeRow: HTMLElement | null = null;
-    let storeButton: HTMLButtonElement | null = null;
-    for (const d of economy.devices) {
-      if (d.location !== 'kitchen-table' && !storeRow) {
-        const loc = economy.locations.find((l) => l.id === d.location)!;
-        storeRow = h('div', 'row store-row');
-        const icon = h('span', 'row-icon store-icon');
-        icon.setAttribute('aria-hidden', 'true');
-        const body = h('div', 'row-body');
-        body.append(h('span', 'row-name', `Open the ${loc.name.toLowerCase()}`), h('span', 'row-meta', 'Room for laptops and game consoles.'));
-        storeButton = this.makeButton('Open', formatNumber(loc.unlockCost));
-        storeButton.addEventListener('click', () => this.buy(loc.unlockCost, () => this.game.unlockLocation(loc.id), 'unlock', `The ${loc.name.toLowerCase()} is open!`));
-        storeRow.append(icon, body, storeButton);
-        list.append(storeRow);
-      }
-      list.append(this.makeDeviceRow(d.id).root);
-    }
+    for (const d of economy.devices) list.append(this.makeDeviceRow(d.id).root);
     panel.append(list);
-    this.storeRow = storeRow ?? h('div', 'row');
-    this.storeButton = storeButton ?? h('button', 'buy-btn');
 
-    // Managers: only for locations that have devices in this version.
+    this.mapHint = h('button', 'map-hint', 'New location available on the map');
+    this.mapHint.type = 'button';
+    this.mapHint.hidden = true;
+    this.mapHint.addEventListener('click', () => {
+      this.sound.play('click');
+      this.openMap();
+    });
+    panel.append(this.mapHint);
+
     const managersHead = h('div', 'section-head');
-    managersHead.append(h('h2', 'section-title', 'Managers'), h('span', 'section-note', 'Earn while you’re away'));
+    managersHead.append(h('h2', 'section-title', 'Manager'), h('span', 'section-note', 'Earn while you’re away'));
     panel.append(managersHead);
     const managers = h('div', 'rows');
-    for (const l of economy.locations) {
-      if (!economy.devices.some((d) => d.location === l.id)) continue;
-      managers.append(this.makeManagerRow(l.id).root);
-    }
+    for (const l of economy.locations) managers.append(this.makeManagerRow(l.id).root);
     panel.append(managers);
 
     // Tools.
@@ -281,17 +271,30 @@ export class UpgradePanel {
     this.buy(cost, () => this.game.hire(id, amount), 'buy');
   }
 
+  private onGoal(): void {
+    const goal = this.goal;
+    if (!goal || goal.kind === 'done' || goal.kind === 'tool') return;
+    if (goal.kind === 'location') {
+      this.sound.play('click');
+      this.openMap();
+      return;
+    }
+    const location = goal.kind === 'manager' ? goal.id : economy.devices.find((d) => d.id === goal.id)!.location;
+    if (this.game.travel(location)) this.sound.play('whoosh');
+  }
+
   /**
    * Try a purchase costing `cost`. Coins still flying to the counter aren't spendable yet,
    * so what the buttons show and what a tap does always agree.
    */
-  private buy(cost: number, action: () => boolean, sound: 'buy' | 'unlock', toast?: string): void {
+  buy(cost: number, action: () => boolean, sound: 'buy' | 'unlock', toast?: string): boolean {
     if (cost > this.displayedCoins() || !action()) {
       this.sound.play('tock');
-      return;
+      return false;
     }
     this.sound.play(sound);
     if (toast) showToast(this.app, toast, 3000);
+    return true;
   }
 
   private renderAmount(): void {
@@ -315,8 +318,19 @@ export class UpgradePanel {
     const state = this.game.state;
     const coins = this.displayedCoins();
 
+    // A new location: show only its rows, from the top.
+    if (state.currentLocation !== this.location) {
+      this.location = state.currentLocation;
+      for (const row of this.deviceRows) {
+        row.root.hidden = economy.devices.find((d) => d.id === row.id)!.location !== this.location;
+      }
+      for (const row of this.managerRows) row.root.hidden = row.id !== this.location;
+      this.panel.scrollTop = 0;
+    }
+
     // Goal.
     const goal = nextGoal(state);
+    this.goal = goal;
     this.set('goal', (v) => (this.goalText.textContent = v), goal.label);
     if (goal.kind === 'done') {
       this.set('goalNum', (v) => (this.goalNumbers.textContent = v), '');
@@ -327,13 +341,9 @@ export class UpgradePanel {
       this.set('goalBar', (v) => (this.goalBar.style.width = v), `${Math.min(100, (coins / goal.cost) * 100).toFixed(1)}%`);
     }
 
-    // Storefront.
-    const store = economy.locations.find((l) => l.id === 'storefront');
-    if (store) {
-      const open = state.locations[store.id]?.unlocked === true;
-      this.set('storeHidden', (v) => (this.storeRow.hidden = v === '1'), open ? '1' : '0');
-      if (!open) this.setAffordable('store', this.storeButton, coins >= store.unlockCost);
-    }
+    // Another location the player can afford right now.
+    const newPlace = economy.locations.some((l) => canUnlockLocation(state, l.id) && coins >= l.unlockCost);
+    this.set('mapHint', (v) => (this.mapHint.hidden = v === '1'), newPlace ? '0' : '1');
 
     // Devices.
     for (const row of this.deviceRows) {
@@ -341,19 +351,12 @@ export class UpgradePanel {
       const ds = state.devices[row.id]!;
       const k = row.id;
       if (!ds.unlocked) {
-        const needsLocation = !canUnlockDevice(state, row.id);
         this.set(`${k}:locked`, (v) => row.root.classList.toggle('locked', v === '1'), '1');
         this.set(`${k}:meta`, (v) => (row.meta.textContent = v), DEVICE_CONTENT[row.id]?.blurb ?? '');
         this.set(`${k}:ms`, (v) => (row.milestoneText.parentElement!.hidden = v === '1'), '1');
-        if (needsLocation) {
-          this.set(`${k}:top`, (v) => (row.buttonTop.textContent = v), 'Needs the');
-          this.setCost(`${k}:cost`, row.buttonCost, 'storefront', false);
-          this.setAffordable(k, row.button, false, true);
-        } else {
-          this.set(`${k}:top`, (v) => (row.buttonTop.textContent = v), 'Unlock');
-          this.setCost(`${k}:cost`, row.buttonCost, formatNumber(d.unlockCost), true);
-          this.setAffordable(k, row.button, coins >= d.unlockCost);
-        }
+        this.set(`${k}:top`, (v) => (row.buttonTop.textContent = v), 'Unlock');
+        this.setCost(`${k}:cost`, row.buttonCost, formatNumber(d.unlockCost), true);
+        this.setAffordable(k, row.button, coins >= d.unlockCost);
         continue;
       }
       this.set(`${k}:locked`, (v) => row.root.classList.toggle('locked', v === '1'), '0');
@@ -383,16 +386,10 @@ export class UpgradePanel {
     for (const row of this.managerRows) {
       const k = `mgr:${row.id}`;
       const hired = state.managers[row.id] === true;
-      const open = state.locations[row.id]?.unlocked === true;
       this.set(`${k}:owned`, (v) => row.root.classList.toggle('owned', v === '1'), hired ? '1' : '0');
-      this.set(`${k}:locked`, (v) => row.root.classList.toggle('locked', v === '1'), open ? '0' : '1');
       if (hired) {
         this.set(`${k}:top`, (v) => (row.buttonTop.textContent = v), 'On duty');
         this.setCost(`${k}:cost`, row.buttonCost, '✓', false);
-        this.setAffordable(k, row.button, false, true);
-      } else if (!open) {
-        this.set(`${k}:top`, (v) => (row.buttonTop.textContent = v), 'Open it');
-        this.setCost(`${k}:cost`, row.buttonCost, 'first', false);
         this.setAffordable(k, row.button, false, true);
       } else {
         const cost = managerCost(row.id);

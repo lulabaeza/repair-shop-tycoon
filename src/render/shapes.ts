@@ -229,6 +229,17 @@ export function makeMiniDevice(deviceId: string, s: number, broken: boolean): Co
       if (broken) g.moveTo(-w * 0.3, -h * 0.5).lineTo(-w * 0.46, -h * 0.9).stroke({ ...crack, color: palette.terracotta });
       break;
     }
+    case 'desktop-pc': {
+      const w = s * 0.6;
+      g.roundRect(-w / 2, -s, w, s, s * 0.08).fill(palette.deviceDark);
+      // A tower, not a screen: drive slot, power button (lit when fixed) and vent slats.
+      g.roundRect(-w * 0.32, -s * 0.86, w * 0.64, s * 0.1, s * 0.03).fill(palette.deviceBlueGray);
+      g.circle(0, -s * 0.62, s * 0.07).fill(broken ? palette.deviceBlueGray : palette.screenMint);
+      for (let i = 0; i < 3; i++) g.roundRect(-w * 0.3, -s * 0.34 + i * s * 0.09, w * 0.6, s * 0.04, s * 0.02).fill(palette.deviceBlueGray);
+      // A wisp of smoke while broken.
+      if (broken) for (let i = 0; i < 3; i++) g.circle(w * 0.15 + i * s * 0.05, -s * 1.08 - i * s * 0.12, s * (0.06 + i * 0.015)).fill({ color: palette.floor, alpha: 0.9 });
+      break;
+    }
     default:
       g.roundRect(-s * 0.3, -s, s * 0.6, s, s * 0.1).fill(palette.deviceDark);
   }
@@ -285,6 +296,57 @@ export function makeManagerPortrait(s: number, jumper: number): Container {
     pts.push(s * 0.3 + Math.cos(a) * rr, -s * 0.42 + Math.sin(a) * rr);
   }
   g.poly(pts).fill(palette.coin);
+  c.addChild(g);
+  return c;
+}
+
+/** A salvaged part, centred on (0,0), about `s` wide. Shape and colour from src/data/workshop.ts. */
+export function makePartIcon(shape: 'screw' | 'screen' | 'battery' | 'chip', color: number, s: number): Container {
+  const c = new Container();
+  const g = new Graphics();
+  const line = Math.max(1.5, s * 0.08);
+  switch (shape) {
+    case 'screw':
+      g.circle(0, 0, s * 0.42).fill(color).stroke({ width: line, color: palette.deviceDark });
+      g.roundRect(-s * 0.26, -line / 2, s * 0.52, line, line / 2).fill(palette.deviceDark);
+      g.roundRect(-line / 2, -s * 0.26, line, s * 0.52, line / 2).fill(palette.deviceDark);
+      break;
+    case 'screen':
+      g.roundRect(-s * 0.32, -s * 0.46, s * 0.64, s * 0.92, s * 0.1).fill(palette.deviceDark);
+      g.roundRect(-s * 0.24, -s * 0.37, s * 0.48, s * 0.7, s * 0.05).fill(color);
+      g.poly([-s * 0.2, -s * 0.1, -s * 0.05, -s * 0.33, s * 0.02, -s * 0.33, -s * 0.2, 0.02 * s]).fill({ color: palette.uiPanel, alpha: 0.6 });
+      break;
+    case 'battery':
+      g.roundRect(-s * 0.12, -s * 0.5, s * 0.24, s * 0.12, s * 0.04).fill(palette.deviceDark);
+      g.roundRect(-s * 0.28, -s * 0.4, s * 0.56, s * 0.86, s * 0.1).fill(color).stroke({ width: line, color: palette.deviceDark });
+      g.poly([s * 0.04, -s * 0.24, -s * 0.12, s * 0.06, 0, s * 0.06, -s * 0.04, s * 0.3, s * 0.12, -s * 0.02, 0, -s * 0.02]).fill(palette.uiPanel);
+      break;
+    case 'chip': {
+      const leg = s * 0.1;
+      for (let i = -1; i <= 1; i++) {
+        const o = i * s * 0.2;
+        g.roundRect(-s * 0.46, o - leg / 3, s * 0.92, (leg * 2) / 3, leg / 3).fill(palette.woodDark);
+        g.roundRect(o - leg / 3, -s * 0.46, (leg * 2) / 3, s * 0.92, leg / 3).fill(palette.woodDark);
+      }
+      g.roundRect(-s * 0.32, -s * 0.32, s * 0.64, s * 0.64, s * 0.08).fill(color);
+      g.circle(-s * 0.16, -s * 0.16, s * 0.06).fill({ color: palette.uiPanel, alpha: 0.7 });
+      break;
+    }
+  }
+  c.addChild(g);
+  return c;
+}
+
+/** The homemade robot that taps a bench: a boxy head on a spring. Origin: bottom-centre. */
+export function makeRobot(s: number): Container {
+  const c = new Container();
+  const g = new Graphics();
+  g.roundRect(-s * 0.05, -s * 0.3, s * 0.1, s * 0.3, s * 0.05).fill(palette.deviceBlueGray);
+  g.roundRect(-s * 0.4, -s * 0.85, s * 0.8, s * 0.6, s * 0.16).fill(palette.coin).stroke({ width: Math.max(1.5, s * 0.06), color: palette.coinText });
+  g.circle(-s * 0.15, -s * 0.57, s * 0.08).fill(palette.uiText);
+  g.circle(s * 0.15, -s * 0.57, s * 0.08).fill(palette.uiText);
+  g.roundRect(-s * 0.03, -s * 1.05, s * 0.06, s * 0.2, s * 0.03).fill(palette.deviceDark);
+  g.circle(0, -s * 1.08, s * 0.08).fill(palette.terracotta);
   c.addChild(g);
   return c;
 }

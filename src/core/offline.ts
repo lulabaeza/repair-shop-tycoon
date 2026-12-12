@@ -9,6 +9,7 @@ import { earn } from './actions';
 import { economy, type EconomyConfig } from './config';
 import { locationIncomePerSecond, technicianCycleSeconds } from './economy';
 import type { GameState } from './state';
+import { benchSalvage, countFinds } from './workshop';
 
 export interface OfflineResult {
   /** Real time away (ms clock difference, in seconds; 0 if the clock went backwards). */
@@ -24,6 +25,16 @@ export interface OfflineResult {
   repairs: number;
   /** At least one open location has a manager. */
   anyManager: boolean;
+  /** Parts the benches of managed locations set aside while away, by part id. */
+  parts: Record<string, number>;
+}
+
+/** Benches keep salvaging while away only where a manager is on duty. */
+function managedDevice(state: GameState, config: EconomyConfig): (deviceId: string) => boolean {
+  return (deviceId) => {
+    const location = config.devices.find((d) => d.id === deviceId)?.location ?? '';
+    return state.managers[location] === true && state.locations[location]?.unlocked === true;
+  };
 }
 
 export function offlineCapSeconds(config: EconomyConfig = economy): number {
@@ -39,7 +50,7 @@ export function computeOffline(
   const anyManager = config.locations.some((l) => state.managers[l.id] && state.locations[l.id]?.unlocked);
   const rawSeconds = (now - lastSavedAt) / 1000;
   if (!Number.isFinite(rawSeconds) || rawSeconds < 0) {
-    return { awaySeconds: 0, seconds: 0, capped: false, clockWentBack: rawSeconds < 0, earned: 0, repairs: 0, anyManager };
+    return { awaySeconds: 0, seconds: 0, capped: false, clockWentBack: rawSeconds < 0, earned: 0, repairs: 0, anyManager, parts: {} };
   }
   const cap = offlineCapSeconds(config);
   const seconds = Math.min(rawSeconds, cap);
@@ -62,12 +73,18 @@ export function computeOffline(
     earned: rate * seconds * config.global.offlineEfficiency,
     repairs: Math.floor(repairs * config.global.offlineEfficiency),
     anyManager,
+    parts: countFinds(benchSalvage(state, seconds, managedDevice(state, config), config).finds),
   };
 }
 
-/** Add offline earnings to the state. Away time counts as play time (it's still this run). */
-export function applyOffline(state: GameState, result: OfflineResult): GameState {
+/**
+ * Add offline earnings and bench salvage to the state. Away time counts as play time (it's
+ * still this run). Must get the state the result was computed from (salvage is recomputed
+ * from it, deterministically).
+ */
+export function applyOffline(state: GameState, result: OfflineResult, config: EconomyConfig = economy): GameState {
   if (result.seconds <= 0) return state;
-  const next = earn(state, result.earned);
+  const salvaged = benchSalvage(state, result.seconds, managedDevice(state, config), config).state;
+  const next = earn(salvaged, result.earned);
   return { ...next, playTimeSeconds: next.playTimeSeconds + result.seconds };
 }

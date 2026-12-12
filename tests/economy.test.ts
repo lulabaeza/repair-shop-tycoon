@@ -27,13 +27,13 @@ function withTechs(techs: Record<string, number>, base: GameState = createInitia
 describe('technician costs', () => {
   it('first purchase costs the base cost', () => {
     expect(nextCost(15, g, 0)).toBe(15);
-    expect(technicianCost('smartphone', 0, 1)).toBe(15);
+    expect(technicianCost('smartphone', 0, 1)).toBe(15); // exact, not 14.999…
     expect(technicianCost('tablet', 0, 1)).toBe(300);
   });
 
   it('the n-th purchase costs base * g^(n-1)', () => {
-    expect(nextCost(15, g, 1)).toBeCloseTo(17.25, 10);
-    expect(nextCost(15, g, 9)).toBeCloseTo(15 * 1.15 ** 9, 10);
+    expect(nextCost(15, g, 1)).toBeCloseTo(15 * g, 10);
+    expect(nextCost(15, g, 9)).toBeCloseTo(15 * g ** 9, 10);
   });
 
   it('bulk cost equals the sum of single purchases', () => {

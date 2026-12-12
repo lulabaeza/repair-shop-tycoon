@@ -9,6 +9,8 @@ import { getDeviceState, type GameState } from './state';
 /** Cost of buying `k` technicians when `owned` are already owned. bulkCost(n, k) = base * g^n * (g^k - 1) / (g - 1). */
 export function bulkCost(baseCost: number, growth: number, owned: number, k: number): number {
   if (k <= 0) return 0;
+  // Exact for a single purchase (the closed form drifts: 15 at growth 1.2 gave 14.999…, shown as "14").
+  if (k === 1) return nextCost(baseCost, growth, owned);
   return (baseCost * growth ** owned * (growth ** k - 1)) / (growth - 1);
 }
 
@@ -74,6 +76,22 @@ export function toolMultiplier(state: GameState, config: EconomyConfig = economy
   return m;
 }
 
+/** Crafted gadgets that boost this device: its own gadget times any shop-wide ones (1 with none). */
+export function gadgetMultiplier(state: GameState, deviceId: string, config: EconomyConfig = economy): number {
+  let m = 1;
+  for (const g of config.gadgets) {
+    if (!state.gadgets[g.id]) continue;
+    if (g.effect.kind === 'all') m *= g.effect.multiplier;
+    else if (g.effect.kind === 'device' && g.effect.device === deviceId) m *= g.effect.multiplier;
+  }
+  return m;
+}
+
+/** Manager perk: 1 + incomeBonus when the location has a manager, else 1. */
+export function managerMultiplier(state: GameState, locationId: string, config: EconomyConfig = economy): number {
+  return state.managers[locationId] ? 1 + (config.managers.incomeBonus[locationId] ?? 0) : 1;
+}
+
 export function reputationMultiplier(reputation: number, config: EconomyConfig = economy): number {
   return 1 + reputation * config.prestige.incomeBonusPerPoint;
 }
@@ -94,6 +112,8 @@ export function deviceIncomePerSecond(
     ds.technicians *
     milestoneMultiplier(ds.technicians, config) *
     toolMultiplier(state, config) *
+    gadgetMultiplier(state, deviceId, config) *
+    managerMultiplier(state, d.location, config) *
     reputationMultiplier(state.reputation, config) *
     boost
   );
@@ -127,10 +147,17 @@ export function totalIncomePerSecond(
 
 /** Coins from one hand-done repair of this device. Tools help hand repairs too. */
 export function manualRepairPayout(state: GameState, deviceId: string, config: EconomyConfig = economy): number {
-  return getDevice(deviceId, config).payout * toolMultiplier(state, config) * reputationMultiplier(state.reputation, config);
+  const d = getDevice(deviceId, config);
+  return (
+    d.payout *
+    toolMultiplier(state, config) *
+    gadgetMultiplier(state, deviceId, config) *
+    managerMultiplier(state, d.location, config) *
+    reputationMultiplier(state.reputation, config)
+  );
 }
 
-/** Seconds for one technician repair cycle on this device (for visuals): faster with milestones, tools and boost. */
+/** Seconds for one technician repair cycle on this device (for visuals): faster with milestones, tools, gadgets and boost. */
 export function technicianCycleSeconds(
   state: GameState,
   deviceId: string,
@@ -140,7 +167,10 @@ export function technicianCycleSeconds(
   const d = getDevice(deviceId, config);
   const ds = getDeviceState(state, deviceId);
   const boost = boosted ? config.global.manualTapBoostMultiplier : 1;
-  return d.repairTimeSeconds / (milestoneMultiplier(ds.technicians, config) * toolMultiplier(state, config) * boost);
+  return (
+    d.repairTimeSeconds /
+    (milestoneMultiplier(ds.technicians, config) * toolMultiplier(state, config) * gadgetMultiplier(state, deviceId, config) * boost)
+  );
 }
 
 // ---------- unlock rules ----------
@@ -153,6 +183,13 @@ export function canUnlockDevice(state: GameState, deviceId: string, config: Econ
 
 export function deviceUnlockCost(deviceId: string, config: EconomyConfig = economy): number {
   return getDevice(deviceId, config).unlockCost;
+}
+
+/** Locations open in order: a closed one can be opened once every location before it is open. */
+export function canUnlockLocation(state: GameState, locationId: string, config: EconomyConfig = economy): boolean {
+  const index = config.locations.findIndex((l) => l.id === locationId);
+  if (index < 0 || state.locations[locationId]?.unlocked) return false;
+  return config.locations.slice(0, index).every((l) => state.locations[l.id]?.unlocked === true);
 }
 
 export function locationUnlockCost(locationId: string, config: EconomyConfig = economy): number {

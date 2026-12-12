@@ -16,6 +16,8 @@ import { Tweener } from './render/tween';
 import { isDebugEnabled, mountDebugPanel } from './ui/debugPanel';
 import { Hud } from './ui/hud';
 import { UpgradePanel } from './ui/upgradePanel';
+import { MapSheet } from './ui/map';
+import { WorkshopSheet } from './ui/workshop';
 import { openSettings } from './ui/settings';
 import { shouldWelcome, showWelcomeBack } from './ui/welcomeBack';
 import { isModalOpen } from './ui/modal';
@@ -45,10 +47,43 @@ async function start(): Promise<void> {
   const sound = new SoundManager();
   sound.installUnlock();
   if (isDebugEnabled()) mountDebugPanel(sound, game, persistence);
-  const hud: Hud = new Hud(appEl, requireEl('hud'), game, sound, () =>
-    openSettings({ app: appEl, sound, persistence, onSoundChanged: () => hud.renderMute() }),
+  const hud: Hud = new Hud(
+    appEl,
+    requireEl('hud'),
+    game,
+    sound,
+    () => openSettings({ app: appEl, sound, persistence, onSoundChanged: () => hud.renderMute() }),
+    () => map.open(),
+    () => workshop.open(),
   );
-  const panel = new UpgradePanel(appEl, requireEl('panel'), game, sound, () => hud.displayedCoins);
+  const panel: UpgradePanel = new UpgradePanel(appEl, requireEl('panel'), game, sound, () => hud.displayedCoins, () => map.open());
+  const map = new MapSheet({
+    app: appEl,
+    game,
+    sound,
+    displayedCoins: () => hud.displayedCoins,
+    buy: (cost, action, name) => panel.buy(cost, action, name),
+    onOpened: () => celebrateOpening(),
+  });
+  const workshop = new WorkshopSheet({ app: appEl, game, sound, onBuilt: () => celebrateOpening() });
+  // The first part ever found: point at the workshop button that just appeared.
+  game.on((e) => {
+    if (e.type !== 'salvaged') return;
+    hud.bumpWorkshop();
+    const total = Object.values(game.state.parts).reduce((a, b) => a + b, 0);
+    const found = e.finds.reduce((a, f) => a + f.count, 0);
+    const anyGadget = Object.values(game.state.gadgets).some(Boolean);
+    if (total === found && !anyGadget) {
+      // In the close-up the HUD buttons are hidden: wait until the player is back in the shop.
+      if (closeup.isOpen) firstPartHint = true;
+      else showFirstPartHint();
+    }
+  });
+  let firstPartHint = false;
+  const showFirstPartHint = () => {
+    firstPartHint = false;
+    showToast(appEl, 'You salvaged a part! Build gadgets from parts in the workshop 🧰', 5000);
+  };
 
   const app = new Application();
   await app.init({
@@ -64,17 +99,22 @@ async function start(): Promise<void> {
   const tweener = new Tweener();
   const particles = new Particles();
 
+  const safeArea = () => {
+    const cs = getComputedStyle(probe);
+    return { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 };
+  };
+
   const closeup = new RepairCloseup({
     game,
     tweener,
     particles,
     sound,
     coins: hud,
-    safeArea: () => {
-      const cs = getComputedStyle(probe);
-      return { top: parseFloat(cs.paddingTop) || 0, bottom: parseFloat(cs.paddingBottom) || 0 };
+    safeArea,
+    onClosed: () => {
+      hud.setCloseupMode(false);
+      if (firstPartHint) showFirstPartHint();
     },
-    onClosed: () => hud.setCloseupMode(false),
   });
 
   const shop = new ShopScene({
@@ -82,6 +122,7 @@ async function start(): Promise<void> {
     tweener,
     particles,
     sound,
+    safeTop: () => safeArea().top,
     onBenchTap: () => {
       if (closeup.isOpen || !game.beginRepair()) return;
       hud.setCloseupMode(true);
@@ -91,6 +132,19 @@ async function start(): Promise<void> {
   });
 
   app.stage.addChild(shop.root, closeup.root, particles.layer);
+
+  /** Confetti over the wall of the location that just opened. */
+  const celebrateOpening = () => {
+    particles.burst(sceneEl.clientWidth / 2, sceneEl.clientHeight * SCENE_SHARE * 0.4, {
+      count: 40,
+      colors: [palette.coin, palette.terracotta, palette.lilac, palette.mint],
+      speed: 340,
+      size: 6,
+      gravity: 500,
+      life: 1.2,
+      shape: 'chip',
+    });
+  };
 
   /** Credit time away; greet the player if it was a real break. */
   const welcome = (offline: OfflineResult) => {
@@ -135,11 +189,13 @@ async function start(): Promise<void> {
     closeup.update(dt);
     hud.update();
     panel.update();
+    map.update();
+    workshop.update();
   });
 
   if (import.meta.env.DEV) {
-    // Handy in the browser console while developing: __game.state, __game.flow.
-    Object.assign(window, { __game: game, __closeup: closeup });
+    // Handy in the browser console while developing (and used by tests/e2e): __game.state, __game.flow.
+    Object.assign(window, { __game: game, __closeup: closeup, __shop: shop });
   }
 }
 

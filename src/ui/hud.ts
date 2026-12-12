@@ -8,10 +8,13 @@ import type { SoundManager } from '../audio/sound';
 import { totalIncomePerSecond } from '../core/economy';
 import { formatNumber } from '../core/format';
 import type { Game } from '../core/game';
+import { craftableCount } from '../core/workshop';
 import type { CoinSink } from '../render/repairCloseup';
 
 const SPEAKER_ON = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
 const GEAR = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
+const MAP = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2zM9 4.5v13M15 6.5v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+const TOOLBOX = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 9.5h17v9a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5zM9 9.5V7a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 7v2.5M3.5 13.5h17M10.5 12.5v2h3v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 const SPEAKER_OFF = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
 
 function el<T extends HTMLElement>(root: ParentNode, selector: string): T {
@@ -27,7 +30,9 @@ export class Hud implements CoinSink {
   private readonly coinPill: HTMLElement;
   private readonly muteButton: HTMLButtonElement;
   private readonly rateValue: HTMLElement;
-  private last = { coins: '', rate: '' };
+  private readonly workshopButton: HTMLButtonElement;
+  private readonly workshopBadge: HTMLElement;
+  private last = { coins: '', rate: '', workshop: '' };
 
   constructor(
     private readonly app: HTMLElement,
@@ -35,6 +40,8 @@ export class Hud implements CoinSink {
     private readonly game: Game,
     private readonly sound: SoundManager,
     private readonly onSettings: () => void,
+    private readonly onMap: () => void,
+    private readonly onWorkshop: () => void,
   ) {
     hud.innerHTML = `
       <div class="coin-pill" role="status" aria-label="Coins">
@@ -45,6 +52,8 @@ export class Hud implements CoinSink {
         </span>
       </div>
       <div class="hud-buttons">
+        <button class="icon-btn workshop-btn" type="button" aria-label="Workshop" hidden>${TOOLBOX}<span class="badge" hidden></span></button>
+        <button class="icon-btn map-btn" type="button" aria-label="Map">${MAP}</button>
         <button class="icon-btn mute-btn" type="button" aria-label="Sound on" aria-pressed="true"></button>
         <button class="icon-btn settings-btn" type="button" aria-label="Settings">${GEAR}</button>
       </div>
@@ -55,6 +64,16 @@ export class Hud implements CoinSink {
     this.muteButton = el<HTMLButtonElement>(hud, '.mute-btn');
     el<HTMLButtonElement>(hud, '.settings-btn').addEventListener('click', () => this.onSettings());
     this.rateValue = el(hud, '.rate-value');
+    el<HTMLButtonElement>(hud, '.map-btn').addEventListener('click', () => {
+      this.sound.play('click');
+      this.onMap();
+    });
+    this.workshopButton = el<HTMLButtonElement>(hud, '.workshop-btn');
+    this.workshopBadge = el(hud, '.workshop-btn .badge');
+    this.workshopButton.addEventListener('click', () => {
+      this.sound.play('click');
+      this.onWorkshop();
+    });
 
     this.renderMute();
     this.muteButton.addEventListener('click', () => {
@@ -83,9 +102,29 @@ export class Hud implements CoinSink {
 
   update(): void {
     this.set('coins', this.coinsValue, formatNumber(this.displayedCoins));
-    const boosted = this.game.boost && this.game.boost.remaining > 0 ? this.game.boost.deviceId : null;
-    const rate = totalIncomePerSecond(this.game.state, boosted);
+    const state = this.game.state;
+    const rate = totalIncomePerSecond(state, this.game.boostedDeviceId());
     this.set('rate', this.rateValue, rate > 0 ? `+${formatNumber(rate, 1)}/s` : '');
+
+    // The workshop button appears with the first part; the badge counts gadgets ready to build.
+    const found = Object.values(state.parts).some((n) => n > 0) || Object.values(state.gadgets).some(Boolean);
+    const ready = found ? craftableCount(state) : 0;
+    const key = `${found}|${ready}`;
+    if (key !== this.last.workshop) {
+      this.last.workshop = key;
+      this.workshopButton.hidden = !found;
+      this.workshopBadge.hidden = ready === 0;
+      this.workshopBadge.textContent = String(ready);
+      this.workshopButton.setAttribute('aria-label', ready > 0 ? `Workshop, ${ready} ready to build` : 'Workshop');
+    }
+  }
+
+  /** Little hop on the workshop button (a part was found). */
+  bumpWorkshop(): void {
+    const b = this.workshopButton;
+    b.classList.remove('bump');
+    void b.offsetWidth;
+    b.classList.add('bump');
   }
 
   private set(key: 'coins' | 'rate', node: HTMLElement, text: string): void {

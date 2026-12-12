@@ -1,0 +1,100 @@
+/**
+ * Smoke tests in a real (headless) browser at phone size. Run: npm run e2e
+ * Balance numbers come from economy.json, never hard-coded here.
+ */
+import { economy } from '../../src/core/config';
+import { SAVE_KEY } from '../../src/core/save';
+import {
+  expect,
+  finishHandRepair,
+  freshState,
+  openGame,
+  parseShown,
+  seedSave,
+  startHandRepair,
+  test,
+} from './helpers';
+
+/** Mid-game at the kitchen table: technicians on all three benches and a manager. */
+function kitchenShop() {
+  const s = freshState();
+  for (const [id, n] of [['smartphone', 30], ['tablet', 20], ['flip-phone', 10]] as const) {
+    s.devices[id] = { unlocked: true, technicians: n };
+  }
+  s.locations['storefront'] = { unlocked: true };
+  s.tools['electric-screwdriver'] = true;
+  s.managers['kitchen-table'] = true;
+  s.coins = 5e6;
+  return s;
+}
+
+test('a new shop opens: coins, goal card, a customer at the table, and it saves', async ({ page }) => {
+  await openGame(page);
+  await expect(page.locator('.coins-value')).toHaveText('0');
+  await expect(page.locator('.goal-text')).toContainText('Unlock the tablet');
+  // No parts yet, so no workshop button.
+  await expect(page.locator('.workshop-btn')).toBeHidden();
+  await page.waitForFunction(() => (window as any).__shop.customerArrived);
+  // Hiding the page saves.
+  await page.evaluate(() => {
+    Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  expect(await page.evaluate((k) => localStorage.getItem(k), SAVE_KEY)).toContain('"saveVersion"');
+});
+
+test('an old v3 save loads, and managed benches salvaged parts while away', async ({ page }) => {
+  const { parts: _p, gadgets: _g, salvageProgress: _s, ...v3 } = kitchenShop();
+  void [_p, _g, _s];
+  const away = 30 * 60;
+  await seedSave(page, v3, away * 1000, 3);
+  await openGame(page);
+
+  const perBench = Math.floor(away / economy.salvage.benchSalvageSeconds);
+  await expect(page.locator('.welcome')).toContainText(`set aside ${perBench * 3} parts`);
+  await page.getByRole('button', { name: 'Collect' }).click();
+  await expect(page.locator('.welcome')).toBeHidden();
+  await expect(page.locator('.workshop-btn')).toBeVisible();
+  await expect(page.locator('.workshop-btn .badge')).not.toHaveText('0');
+});
+
+test('building a gadget raises income by what its card shows', async ({ page }) => {
+  const s = kitchenShop();
+  const charger = economy.gadgets.find((g) => g.id === 'custom-charger')!;
+  s.parts = { ...s.parts, ...charger.recipe };
+  await seedSave(page, s);
+  await openGame(page);
+
+  await page.locator('.workshop-btn').click();
+  const card = page.locator('.gadget-card', { hasText: charger.name });
+  const promised = parseShown((await card.locator('.gadget-gain').textContent())!);
+  expect(promised).toBeGreaterThan(0);
+  const before = parseShown((await page.locator('.rate-value').textContent())!);
+
+  await card.getByRole('button', { name: 'Build' }).click();
+  await expect(card.getByRole('button')).toHaveText('Built ✓');
+  // The HUD redraws on the next frame and rounds down to 3 digits: allow that much slack.
+  const shownRate = async () => parseShown((await page.locator('.rate-value').textContent())!);
+  await expect.poll(shownRate).toBeGreaterThan(before + promised * 0.9);
+  const after = await shownRate();
+  expect(Math.abs(after - before - promised)).toBeLessThan(after * 0.01 + 1);
+  expect(await page.evaluate(() => (window as any).__game.state.gadgets['custom-charger'])).toBe(true);
+});
+
+test('a hand repair pays and, when the rolls win, finds parts', async ({ page }) => {
+  await openGame(page);
+  // Win every salvage roll for this repair.
+  await page.evaluate(() => ((window as any).__game.random = () => 0));
+  const device = await startHandRepair(page);
+  await finishHandRepair(page);
+
+  const d = economy.devices.find((x) => x.id === device)!;
+  const state = await page.evaluate(() => (window as any).__game.state);
+  expect(state.coins).toBeGreaterThanOrEqual(d.payout);
+  expect(state.parts[d.salvage[0]!]).toBe(1);
+  expect(state.parts['vintage-chip']).toBe(1);
+  // Back in the shop, the workshop button has appeared with a tip.
+  await page.waitForFunction(() => !(window as any).__closeup.isOpen, undefined, { timeout: 10_000 });
+  await expect(page.locator('.workshop-btn')).toBeVisible();
+  await expect(page.locator('.toast')).toContainText('salvaged a part');
+});

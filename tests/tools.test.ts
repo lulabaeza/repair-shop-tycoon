@@ -50,7 +50,7 @@ describe('tools', () => {
 describe('next goal', () => {
   it('walks through devices, the storefront, then tools', () => {
     let s = createInitialState();
-    expect(nextGoal(s)).toMatchObject({ kind: 'device', id: 'tablet', cost: 3000 });
+    expect(nextGoal(s)).toMatchObject({ kind: 'device', id: 'tablet', cost: economy.devices[1]!.unlockCost });
     s = { ...s, devices: { ...s.devices, tablet: { unlocked: true, technicians: 0 }, 'flip-phone': { unlocked: true, technicians: 0 } } };
     expect(nextGoal(s)).toMatchObject({ kind: 'manager', id: 'kitchen-table', label: 'Hire a kitchen table manager', cost: 1000 });
     s = { ...s, managers: { ...s.managers, 'kitchen-table': true } };

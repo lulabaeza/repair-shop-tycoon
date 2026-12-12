@@ -5,7 +5,7 @@
 import { economy, type EconomyConfig } from './config';
 
 /** Bump when GameState's shape changes, and add a migration in save.ts. */
-export const SAVE_VERSION = 2;
+export const SAVE_VERSION = 4;
 
 export interface DeviceState {
   unlocked: boolean;
@@ -31,6 +31,22 @@ export interface GameState {
   tools: Record<string, boolean>;
   /** Locations with a manager: they keep earning while the game is closed. */
   managers: Record<string, boolean>;
+  /** The location the player is looking at: its scene, customers and workbench. */
+  currentLocation: string;
+  /** Salvaged parts on the workshop shelf, by part id. */
+  parts: Record<string, number>;
+  /** Gadgets crafted (each once). */
+  gadgets: Record<string, boolean>;
+  /**
+   * Per device: bench salvage progress in parts (grows by 1 every benchSalvageSeconds while
+   * staffed). The whole part says how many it set aside, which picks the next part in its list.
+   */
+  salvageProgress: Record<string, number>;
+}
+
+/** The location every run starts in: the first one that is free. */
+export function startingLocation(config: EconomyConfig = economy): string {
+  return (config.locations.find((l) => l.unlockCost === 0) ?? config.locations[0]!).id;
 }
 
 export function createInitialState(config: EconomyConfig = economy): GameState {
@@ -42,6 +58,12 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
   for (const t of config.tools) tools[t.id] = false;
   const managers: Record<string, boolean> = {};
   for (const l of config.locations) managers[l.id] = false;
+  const parts: Record<string, number> = {};
+  for (const p of config.salvage.parts) parts[p.id] = 0;
+  const gadgets: Record<string, boolean> = {};
+  for (const g of config.gadgets) gadgets[g.id] = false;
+  const salvageProgress: Record<string, number> = {};
+  for (const d of config.devices) salvageProgress[d.id] = 0;
   return {
     saveVersion: SAVE_VERSION,
     coins: 0,
@@ -52,6 +74,10 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
     locations,
     tools,
     managers,
+    currentLocation: startingLocation(config),
+    parts,
+    gadgets,
+    salvageProgress,
   };
 }
 

@@ -5,6 +5,7 @@
 import { economy, getTool, type EconomyConfig } from './config';
 import {
   canUnlockDevice,
+  canUnlockLocation,
   deviceUnlockCost,
   locationUnlockCost,
   managerCost,
@@ -55,7 +56,7 @@ export function unlockDevice(state: GameState, deviceId: string, config: Economy
 
 export function unlockLocation(state: GameState, locationId: string, config: EconomyConfig = economy): GameState {
   const ls = getLocationState(state, locationId);
-  if (ls.unlocked) return state;
+  if (!canUnlockLocation(state, locationId, config)) return state;
   const cost = locationUnlockCost(locationId, config);
   if (cost > state.coins) return state;
   const next = spend(state, cost);
@@ -69,6 +70,12 @@ export function hireManager(state: GameState, locationId: string, config: Econom
   if (cost > state.coins) return state;
   const next = spend(state, cost);
   return { ...next, managers: { ...next.managers, [locationId]: true } };
+}
+
+/** Go to another open location. */
+export function travel(state: GameState, locationId: string): GameState {
+  if (!getLocationState(state, locationId).unlocked || state.currentLocation === locationId) return state;
+  return { ...state, currentLocation: locationId };
 }
 
 /** The player finished a hand repair of this device: pay out. Does nothing for a locked device. */

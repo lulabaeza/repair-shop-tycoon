@@ -42,6 +42,16 @@ const MIGRATIONS: Record<number, (save: Json) => Json> = {
     const state = (save['state'] ?? {}) as Json;
     return { ...save, saveVersion: 2, state: { ...state, saveVersion: 2, managers: {} } };
   },
+  // v2 → v3 (M6): the location the player is looking at (filled in by normalizeState).
+  2: (save) => {
+    const state = (save['state'] ?? {}) as Json;
+    return { ...save, saveVersion: 3, state: { ...state, saveVersion: 3 } };
+  },
+  // v3 → v4 (M7): salvaged parts, crafted gadgets, bench salvage progress (all start empty).
+  3: (save) => {
+    const state = (save['state'] ?? {}) as Json;
+    return { ...save, saveVersion: 4, state: { ...state, saveVersion: 4, parts: {}, gadgets: {}, salvageProgress: {} } };
+  },
 };
 
 function isObj(v: unknown): v is Json {
@@ -62,9 +72,9 @@ function flag(v: unknown, path: string): boolean {
 }
 
 /**
- * Check a (migrated) state and fit it to the current config: devices, locations, tools and
- * locations added to economy.json since the save start locked/unowned; ids no longer in the
- * config are dropped.
+ * Check a (migrated) state and fit it to the current config: devices, locations, tools,
+ * managers, parts and gadgets added to economy.json since the save start locked/unowned/empty;
+ * ids no longer in the config are dropped.
  */
 function normalizeState(raw: unknown, config: EconomyConfig): GameState {
   if (!isObj(raw)) throw new SaveError('state is missing');
@@ -98,6 +108,19 @@ function normalizeState(raw: unknown, config: EconomyConfig): GameState {
   }
   for (const t of config.tools) state.tools[t.id] = flag(toolsIn[t.id], `tools.${t.id}`);
   for (const l of config.locations) state.managers[l.id] = flag(managersIn[l.id], `managers.${l.id}`);
+  const partsIn = isObj(raw['parts']) ? raw['parts'] : {};
+  const gadgetsIn = isObj(raw['gadgets']) ? raw['gadgets'] : {};
+  const progressIn = isObj(raw['salvageProgress']) ? raw['salvageProgress'] : {};
+  for (const p of config.salvage.parts) {
+    if (partsIn[p.id] !== undefined) state.parts[p.id] = count(partsIn[p.id], `parts.${p.id}`, true);
+  }
+  for (const g of config.gadgets) state.gadgets[g.id] = flag(gadgetsIn[g.id], `gadgets.${g.id}`);
+  for (const d of config.devices) {
+    if (progressIn[d.id] !== undefined) state.salvageProgress[d.id] = count(progressIn[d.id], `salvageProgress.${d.id}`);
+  }
+  // Stand somewhere you've actually opened; anything else falls back to the starting location.
+  const here = raw['currentLocation'];
+  if (typeof here === 'string' && state.locations[here]?.unlocked) state.currentLocation = here;
   return state;
 }
 

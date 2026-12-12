@@ -72,7 +72,11 @@ describe('Game runtime', () => {
     const results = SMARTPHONE_TAPS.map((t) => g.tap(t));
     expect(results.at(-1)).toBe('repair-done');
     expect(g.state.coins).toBe(5);
-    expect(events).toEqual([{ type: 'paid', amount: 5, deviceId: 'smartphone' }]);
+    expect(events.filter((e) => e.type === 'paid')).toEqual([{ type: 'paid', amount: 5, deviceId: 'smartphone' }]);
+    // random() = 0 always wins both salvage rolls: a smartphone part and the rare part.
+    expect(events.filter((e) => e.type === 'salvaged')).toHaveLength(1);
+    expect(g.state.parts['screen']).toBe(1);
+    expect(g.state.parts['vintage-chip']).toBe(1);
 
     g.tap('power-button'); // extra taps after the end are harmless
     expect(g.state.coins).toBe(5);

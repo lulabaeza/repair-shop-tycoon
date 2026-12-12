@@ -8,6 +8,7 @@ import {
   buyTool,
   completeManualRepair,
   hireManager,
+  travel,
   unlockDevice,
   unlockLocation,
   type BuyAmount,
@@ -25,13 +26,17 @@ import {
 } from './shopFlow';
 import { createInitialState, type GameState } from './state';
 import { stepFixed, tick, TICK_SECONDS } from './tick';
+import { addParts, autoTapDevice, countFinds, craftGadget, rollHandSalvage, type SalvageFind } from './workshop';
 
 export type GameEvent =
   | { type: 'paid'; amount: number; deviceId: string }
   | { type: 'bought'; what: Purchase; id: string }
-  | { type: 'offline'; result: OfflineResult };
+  | { type: 'offline'; result: OfflineResult }
+  | { type: 'traveled'; id: string }
+  /** Parts found: by a hand repair (`hand`) or set aside by a technician's bench (`bench`). */
+  | { type: 'salvaged'; source: 'hand' | 'bench'; finds: SalvageFind[] };
 
-export type Purchase = 'technicians' | 'device' | 'location' | 'tool' | 'manager';
+export type Purchase = 'technicians' | 'device' | 'location' | 'tool' | 'manager' | 'gadget';
 
 /** Devices customers can bring right now: those with close-up art. */
 export const CLOSEUP_DEVICES: readonly string[] = Object.entries(DEVICE_CONTENT)
@@ -67,18 +72,51 @@ export class Game {
 
   /** Advance by real elapsed seconds (called once per display frame). */
   frame(elapsedSeconds: number): void {
-    const boostedDeviceId = this.boost && this.boost.remaining > 0 ? this.boost.deviceId : null;
-    const r = stepFixed(this.state, this.accumulator, elapsedSeconds, { boostedDeviceId }, undefined, this.config);
+    const r = stepFixed(
+      this.state,
+      this.accumulator,
+      elapsedSeconds,
+      { boostedDeviceId: this.boostedDeviceId() },
+      undefined,
+      this.config,
+    );
     this.state = r.state;
     this.accumulator = r.accumulator;
+    if (r.finds.length > 0) this.emit({ type: 'salvaged', source: 'bench', finds: r.finds });
     if (r.steps > 0) {
       const dt = r.steps * TICK_SECONDS;
-      this.flow = updateShopFlow(this.flow, dt, this.state, CLOSEUP_DEVICES, this.random);
+      this.flow = updateShopFlow(this.flow, dt, this.state, this.candidates(), this.random);
       if (this.boost) {
         this.boost.remaining -= dt;
         if (this.boost.remaining <= 0) this.boost = null;
       }
     }
+  }
+
+  /**
+   * Devices customers can bring to the location the player is in. Until that location has an
+   * unlocked device of its own, they bring anything unlocked elsewhere, so a new shop is never empty.
+   */
+  private candidates(): string[] {
+    const repairable = this.config.devices.filter((d) => CLOSEUP_DEVICES.includes(d.id));
+    const here = repairable.filter((d) => d.location === this.state.currentLocation);
+    const pool = here.some((d) => this.state.devices[d.id]?.unlocked) ? here : repairable;
+    return pool.map((d) => d.id);
+  }
+
+  /**
+   * Go to another open location. A repair in progress is put down (nothing is lost) and
+   * that location's next customer is on the way.
+   */
+  travel(locationId: string): boolean {
+    const next = travel(this.state, locationId);
+    if (next === this.state) return false;
+    this.state = next;
+    this.session = null;
+    this.boost = null;
+    this.flow = createShopFlow(this.config);
+    this.emit({ type: 'traveled', id: locationId });
+    return true;
   }
 
   /** Player tapped a technician's bench: 2x on that bench for a moment. Returns false if nobody works there. */
@@ -89,8 +127,19 @@ export class Game {
     return true;
   }
 
+  /** The bench running at 2x right now: the one the player taps, else the robot's pick. */
+  boostedDeviceId(): string | null {
+    if (this.boost && this.boost.remaining > 0) return this.boost.deviceId;
+    return autoTapDevice(this.state, this.config);
+  }
+
   isBoosted(deviceId: string): boolean {
-    return this.boost !== null && this.boost.deviceId === deviceId && this.boost.remaining > 0;
+    return this.boostedDeviceId() === deviceId;
+  }
+
+  /** The robot is tapping this bench (and the player isn't tapping another). */
+  isRobotTapping(deviceId: string): boolean {
+    return !(this.boost && this.boost.remaining > 0) && autoTapDevice(this.state, this.config) === deviceId;
   }
 
   // ---------- purchases: each returns true if it happened ----------
@@ -115,6 +164,11 @@ export class Game {
     return this.apply(hireManager(this.state, locationId, this.config), 'manager', locationId);
   }
 
+  /** Build a gadget from parts on the shelf. */
+  craft(gadgetId: string): boolean {
+    return this.apply(craftGadget(this.state, gadgetId, this.config), 'gadget', gadgetId);
+  }
+
   private apply(next: GameState, what: Purchase, id: string): boolean {
     if (next === this.state) return false;
     this.state = next;
@@ -124,14 +178,14 @@ export class Game {
 
   /** Credit time away (computed by core/offline.ts). Emits 'offline' so the UI can welcome the player back. */
   addOffline(result: OfflineResult): void {
-    this.state = applyOffline(this.state, result);
+    this.state = applyOffline(this.state, result, this.config);
     this.emit({ type: 'offline', result });
   }
 
   /** Debug only: jump ahead in time using the same tick as normal play. */
   debugAdvance(seconds: number): void {
     this.state = tick(this.state, seconds, {}, this.config);
-    this.flow = updateShopFlow(this.flow, seconds, this.state, CLOSEUP_DEVICES, this.random);
+    this.flow = updateShopFlow(this.flow, seconds, this.state, this.candidates(), this.random);
   }
 
   /** Render interpolation factor (0..1) into the next tick. */
@@ -156,6 +210,12 @@ export class Game {
       const before = this.state.coins;
       this.state = completeManualRepair(this.state, session.deviceId, this.config);
       this.emit({ type: 'paid', amount: this.state.coins - before, deviceId: session.deviceId });
+      const found = rollHandSalvage(session.deviceId, this.random, this.config);
+      if (found.length > 0) {
+        const finds = found.map((part) => ({ deviceId: session.deviceId, part, count: 1 }));
+        this.state = addParts(this.state, countFinds(finds));
+        this.emit({ type: 'salvaged', source: 'hand', finds });
+      }
     }
     return result;
   }

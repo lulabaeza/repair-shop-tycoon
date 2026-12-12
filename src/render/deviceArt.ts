@@ -390,7 +390,47 @@ function buildGameConsole(): DeviceArt {
   };
 }
 
+function buildDesktopPc(): DeviceArt {
+  const W = 240;
+  const H = 340;
+  const tower = new Graphics().roundRect(-W / 2, -H / 2, W, H, 22).fill(palette.deviceDark);
+  const iw = W - 36;
+  const ih = H - 50;
+  const inside = board(iw, ih);
+  const card = new Graphics();
+  card.roundRect(-iw * 0.4, -20, iw * 0.8, 40, 8).fill(palette.lilac);
+  card.circle(-iw * 0.18, 0, 14).fill(palette.deviceDark);
+  card.circle(iw * 0.18, 0, 14).fill(palette.deviceDark);
+  const gpu = rectHit(at(wrap(card), 0, -ih * 0.04), iw * 0.8, 40, 12);
+  const box = new Graphics().roundRect(-iw * 0.34, -34, iw * 0.68, 68, 10).fill(palette.deviceBlueGray);
+  box.circle(-iw * 0.14, 0, 22).fill(palette.deviceDark);
+  box.roundRect(iw * 0.08, -16, iw * 0.18, 32, 5).fill(palette.coin);
+  const psu = rectHit(at(wrap(box), 0, ih * 0.32), iw * 0.68, 68);
+  const side = new Graphics().roundRect(-iw / 2, -ih / 2, iw, ih, 14).fill(palette.deviceBlueGray);
+  side.roundRect(-iw * 0.32, -ih * 0.38, iw * 0.64, ih * 0.5, 12).fill({ color: palette.screenMint, alpha: 0.45 });
+  const panel = rectHit(wrap(side), iw, ih);
+  const [sl, sr] = screwPair(10, iw / 2 - 16, ih / 2 - 16);
+  const power = circleHit(at(sideButton(W * 0.18, 12), W * 0.22, -H / 2 - 3), 28);
+  return {
+    width: W,
+    height: H,
+    layers: [wrap(tower), inside, gpu, psu, power, panel, sl, sr],
+    targets: {
+      'screw-left': { display: sl, halo: { kind: 'circle', r: 18 } },
+      'screw-right': { display: sr, halo: { kind: 'circle', r: 18 } },
+      'side-panel': { display: panel, halo: { kind: 'rect', w: iw + 20, h: ih + 20 } },
+      gpu: { display: gpu, halo: { kind: 'rect', w: iw * 0.8 + 20, h: 60 } },
+      psu: { display: psu, halo: { kind: 'rect', w: iw * 0.68 + 20, h: 88 } },
+      'power-button': { display: power, halo: { kind: 'circle', r: 24 } },
+    },
+    aside: { x: 0, y: H * 0.88, rotation: Math.PI / 2 - 0.08, scale: 0.5 },
+    glow: at(glowRect(iw * 0.5, 14, 7), 0, -ih * 0.36),
+    face: at(smiley(34), 0, -ih * 0.22),
+  };
+}
+
 const BUILDERS: Record<string, () => DeviceArt> = {
+  'desktop-pc': buildDesktopPc,
   smartphone: buildSmartphone,
   tablet: buildTablet,
   'flip-phone': buildFlipPhone,

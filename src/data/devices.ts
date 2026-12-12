@@ -43,6 +43,10 @@ export const REPAIR_STEPS: Readonly<Record<string, StepContent>> = {
   close: { hint: 'Close it all up', targets: ['case'], kind: 'put-back' },
   'open-controller': { hint: 'Open the controller', targets: ['controller'], kind: 'set-aside' },
   'replace-joystick': { hint: 'Swap the drifting joystick', targets: ['joystick'], kind: 'swap' },
+  'open-side-panel': { hint: 'Slide off the side panel', targets: ['side-panel'], kind: 'set-aside' },
+  'reseat-gpu': { hint: 'Reseat the graphics card', targets: ['gpu'], kind: 'swap' },
+  'swap-psu': { hint: 'Swap in a fresh power supply', targets: ['psu'], kind: 'swap' },
+  'close-side-panel': { hint: 'Slide the side panel back on', targets: ['side-panel'], kind: 'put-back' },
 };
 
 export interface DeviceContent {
@@ -109,6 +113,16 @@ export const DEVICE_CONTENT: Readonly<Record<string, DeviceContent>> = {
       'It hums a little tune when it overheats. Not a good tune.',
     ],
   },
+  'desktop-pc': {
+    closeupReady: true,
+    color: '#F2B880',
+    blurb: 'RGB everything. Graphics cards that wiggled loose.',
+    customerLines: [
+      'It has more lights than my car. None of them are on.',
+      'I built it myself from a video. The video was 4 minutes long.',
+      'It makes a sad beep, three times, then nothing.',
+    ],
+  },
 };
 
 export const TOOL_CONTENT: Readonly<Record<string, { blurb: string }>> = {
@@ -116,4 +130,11 @@ export const TOOL_CONTENT: Readonly<Record<string, { blurb: string }>> = {
   'magnifying-lamp': { blurb: 'See every tiny crack. Warm light, too.' },
   'ultrasonic-cleaner': { blurb: 'Gunk-free parts with a soothing hum.' },
   'soldering-station': { blurb: 'Fix the unfixable. Smells like science.' },
+};
+
+/** What the map says about a location that isn't open yet. */
+export const LOCATION_CONTENT: Record<string, { blurb: string }> = {
+  'kitchen-table': { blurb: 'Where it all started.' },
+  storefront: { blurb: 'Room for laptops and game consoles.' },
+  'mall-kiosk': { blurb: 'Desktop towers and lots of passers-by.' },
 };

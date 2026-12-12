@@ -1,9 +1,9 @@
 /**
- * The shop scene (top part of the screen):
- * - back: a repair counter with one station per device. Hired technicians work there; a
+ * The shop scene (top part of the screen), showing the location the player is in:
+ * - back: a repair counter with one station per device there. Hired technicians work there; a
  *   progress bar shows each repair cycle and "+coins" pop when it completes. Tapping a
  *   station gives that bench a 2x boost for a moment.
- * - front: the kitchen table where customers bring broken devices for hand repairs.
+ * - front: the table or counter where customers bring broken devices for hand repairs.
  * Reads game state; never owns it.
  */
 import { Container, Graphics, Rectangle, Text } from 'pixi.js';
@@ -14,20 +14,9 @@ import { formatNumber } from '../core/format';
 import type { Game } from '../core/game';
 import { palette } from './palette';
 import type { Particles } from './particles';
-import {
-  makeBubble,
-  makeCounter,
-  makeCustomer,
-  makeFloor,
-  makeKitchenTable,
-  makeLamp,
-  makeManagerPortrait,
-  makeMiniDevice,
-  makePlant,
-  makeShelf,
-  makeTechnician,
-  makeWindow,
-} from './shapes';
+import { makeLocationArt } from './locations';
+import { PART_CONTENT } from '../data/workshop';
+import { makeBubble, makeCustomer, makeManagerPortrait, makeMiniDevice, makePartIcon, makeRobot, makeTechnician } from './shapes';
 import { ease, lerp, type Tweener } from './tween';
 
 export interface ShopDeps {
@@ -35,7 +24,9 @@ export interface ShopDeps {
   tweener: Tweener;
   particles: Particles;
   sound: SoundManager;
-  /** Player tapped the kitchen table while a customer waits. */
+  /** Top safe-area inset in pixels (notch), read on every layout. */
+  safeTop: () => number;
+  /** Player tapped the front table while a customer waits. */
   onBenchTap: () => void;
 }
 
@@ -70,6 +61,8 @@ interface Station {
   techLayer: Container;
   deviceLayer: Container;
   tech: Container | null;
+  /** The homemade robot, when it's tapping this bench. */
+  robot: Container | null;
   bar: Graphics;
   badge: Text;
   mode: StationMode | null;
@@ -94,6 +87,9 @@ export class ShopScene {
   private readonly portraits = new Map<string, Container>();
   private portraitSize = 40;
   private portraitY = 0;
+  /** The location and size the scene was last laid out for. */
+  private location = '';
+  private size = { w: 0, h: 0 };
   private readonly bench = new Container();
   private geo: Geometry | null = null;
   private stations: Station[] = [];
@@ -123,6 +119,14 @@ export class ShopScene {
     this.bench.on('pointerdown', () => {
       if (this.canTapBench()) this.deps.onBenchTap();
     });
+    // A technician set a part aside: show it above their bench.
+    deps.game.on((e) => {
+      if (e.type !== 'salvaged' || e.source !== 'bench') return;
+      for (const f of e.finds) {
+        const st = this.stations.find((s) => s.deviceId === f.deviceId && s.mode === 'working');
+        if (st) this.partPop(st, f.part, f.count);
+      }
+    });
   }
 
   private canTapBench(): boolean {
@@ -136,45 +140,27 @@ export class ShopScene {
       for (const child of layer.removeChildren()) child.destroy({ children: true });
     }
     this.resetDynamic();
+    this.size = { w, h };
+    this.location = this.deps.game.state.currentLocation;
     const u = Math.min(w, h * 0.9);
 
-    // Wall, window and shelf.
-    this.staticLayer.addChild(new Graphics().rect(0, 0, w, h).fill(palette.wall));
-    const win = makeWindow(Math.min(u * 0.34, w * 0.3), h * 0.15);
-    win.position.set(w * 0.5, h * 0.215);
-    this.staticLayer.addChild(win);
-    const shelf = makeShelf(u * 0.2);
-    shelf.position.set(w * 0.84, h * 0.255);
-    this.staticLayer.addChild(shelf);
-
-    // Manager portraits hang left of the window.
-    this.portraitSize = Math.min(w * 0.11, h * 0.11);
-    this.portraitY = h * 0.22;
-    this.syncPortraits(false);
-
-    // Back counter with one station per device.
     const counterTop = Math.round(h * 0.5);
     const counterH = Math.round(h * 0.13);
-    this.staticLayer.addChild(makeFloor(w, counterTop + counterH, h));
-    const counter = makeCounter(w + 8, counterH);
-    counter.position.set(-4, counterTop);
-    this.counterLayer.addChild(counter);
-    this.buildStations(w, h, counterTop, counterH);
-
-    // Kitchen table in front, with a customer spot beside it.
-    const plant = makePlant(u * 0.15);
-    plant.position.set(w * 0.93, h * 0.98);
-    this.staticLayer.addChild(plant);
     const tableW = Math.min(u * 0.46, w * 0.46);
-    const table = makeKitchenTable(tableW, h * 0.17);
     const tableX = w * 0.6;
     const floorY = h * 0.975;
-    table.position.set(tableX, floorY);
-    this.staticLayer.addChild(table);
-    const tableTopY = floorY + table.topY;
-    const lamp = makeLamp(u * 0.1);
-    lamp.position.set(tableX + tableW * 0.3, tableTopY);
-    this.staticLayer.addChild(lamp);
+    const top = this.deps.safeTop();
+    const art = makeLocationArt(this.location, { w, h, u, top, counterTop, counterH, tableX, tableW, floorY });
+    this.staticLayer.addChild(art.back);
+    this.counterLayer.addChild(art.counter);
+    const tableTopY = art.tableTopY;
+
+    // The manager's portrait hangs on the left of the wall.
+    this.portraitSize = Math.min(w * 0.11, h * 0.11);
+    this.portraitY = top + h * 0.22;
+    this.syncPortraits(false);
+
+    this.buildStations(w, h, counterTop, counterH);
 
     const customerSize = Math.min(u * 0.36, h * 0.34);
     this.geo = {
@@ -209,12 +195,15 @@ export class ShopScene {
   // ---------- technician stations ----------
 
   private buildStations(w: number, h: number, counterTop: number, counterH: number): void {
-    const sw = w / economy.devices.length;
+    const devices = economy.devices.filter((d) => d.location === this.location);
+    // Up to three stations share the counter; fewer stay that size and sit in the middle.
+    const sw = w / Math.max(3, devices.length);
+    const left = (w - sw * devices.length) / 2;
     const techSize = Math.min(sw * 0.95, h * 0.27);
     const feetY = counterTop + techSize * 0.3;
     const top = feetY - techSize * 1.3;
-    this.stations = economy.devices.map((d, i) => {
-      const x = sw * (i + 0.5);
+    this.stations = devices.map((d, i) => {
+      const x = left + sw * (i + 0.5);
       const root = new Container();
       root.position.set(x, 0);
       root.eventMode = 'static';
@@ -240,6 +229,7 @@ export class ShopScene {
         techLayer,
         deviceLayer,
         tech: null,
+        robot: null,
         bar,
         badge,
         mode: null,
@@ -311,7 +301,7 @@ export class ShopScene {
       }
       return;
     }
-    const tech = makeTechnician(st.techSize, TECH_COLORS[this.stations.indexOf(st) % TECH_COLORS.length]!);
+    const tech = makeTechnician(st.techSize, TECH_COLORS[economy.devices.findIndex((d) => d.id === st.deviceId) % TECH_COLORS.length]!);
     tech.position.set(-st.width * 0.12, st.feetY);
     st.techLayer.addChild(tech);
     st.tech = tech;
@@ -387,7 +377,65 @@ export class ShopScene {
       });
       // Working wiggle: faster when boosted.
       if (st.tech) st.tech.rotation = Math.sin(this.time * (boosted ? 18 : 6) + st.x) * 0.04;
+      this.syncRobot(st);
     }
+  }
+
+  /** The homemade robot hops onto the bench it's tapping, and bobs as it taps. */
+  private syncRobot(st: Station): void {
+    const on = this.deps.game.isRobotTapping(st.deviceId);
+    if (on && !st.robot) {
+      st.robot = makeRobot(Math.min(st.width * 0.22, st.techSize * 0.3));
+      st.robot.position.set(st.width * 0.3, st.counterTop + 2);
+      st.root.addChild(st.robot);
+      this.popIn(st.robot);
+    } else if (!on && st.robot) {
+      st.robot.destroy({ children: true });
+      st.robot = null;
+    }
+    if (st.robot) st.robot.rotation = Math.sin(this.time * 16) * 0.12;
+  }
+
+  /** "+1 screw" with the part's icon, floating up from a bench. */
+  private partPop(st: Station, partId: string, count: number): void {
+    const content = PART_CONTENT[partId];
+    if (!content || !this.root.visible) return;
+    const size = Math.max(16, st.width * 0.16);
+    const pop = new Container();
+    const icon = makePartIcon(content.shape, parseInt(content.color.slice(1), 16), size);
+    const label = new Text({
+      text: `+${count} ${content.singular}`,
+      style: {
+        fontFamily: 'Nunito',
+        fontWeight: '800',
+        fontSize: Math.round(Math.max(12, st.width * 0.13)),
+        fill: palette.uiText,
+        stroke: { color: palette.uiPanel, width: 4 },
+      },
+    });
+    label.anchor.set(0, 0.5);
+    label.x = size * 0.65;
+    pop.addChild(icon, label);
+    pop.position.set(st.x - (size * 0.65 + label.width) / 2 + size / 2, st.barY - st.techSize * 0.35);
+    this.popLayer.addChild(pop);
+    this.deps.sound.play('pop');
+    const y0 = pop.y;
+    pop.scale.set(0);
+    void this.deps.tweener
+      .to({
+        owner: this,
+        duration: 1600,
+        ease: ease.linear,
+        update: (t) => {
+          if (pop.destroyed) return;
+          pop.scale.set(t < 0.15 ? ease.outBack(t / 0.15) : 1);
+          pop.y = y0 - 22 * ease.outCubic(t);
+          pop.alpha = t < 0.75 ? 1 : 1 - (t - 0.75) / 0.25;
+        },
+      })
+      .then(() => {
+        if (!pop.destroyed) pop.destroy({ children: true });
+      });
   }
 
   private coinPop(st: Station, amount: number): void {
@@ -425,22 +473,21 @@ export class ShopScene {
   // ---------- manager portraits ----------
 
   private syncPortraits(animate: boolean): void {
-    const managed = economy.locations.filter((l) => this.deps.game.state.managers[l.id]);
-    managed.forEach((l, i) => {
-      if (this.portraits.has(l.id)) return;
-      const s = this.portraitSize;
-      const p = makeManagerPortrait(s, TECH_COLORS[(i + 2) % TECH_COLORS.length]!);
-      p.position.set(s * 0.85 + i * s * 1.3, this.portraitY);
-      this.portraitLayer.addChild(p);
-      this.portraits.set(l.id, p);
-      if (animate) {
-        this.popIn(p);
-        this.deps.particles.burst(p.x, p.y, { count: 10, colors: [palette.coin, palette.uiPanel], speed: 180, size: 4, gravity: 250 });
-      }
-    });
+    const id = this.location;
+    if (!this.deps.game.state.managers[id] || this.portraits.has(id)) return;
+    const s = this.portraitSize;
+    const index = economy.locations.findIndex((l) => l.id === id);
+    const p = makeManagerPortrait(s, TECH_COLORS[(index + 2) % TECH_COLORS.length]!);
+    p.position.set(s * 0.85, this.portraitY);
+    this.portraitLayer.addChild(p);
+    this.portraits.set(id, p);
+    if (animate) {
+      this.popIn(p);
+      this.deps.particles.burst(p.x, p.y, { count: 10, colors: [palette.coin, palette.uiPanel], speed: 180, size: 4, gravity: 250 });
+    }
   }
 
-  // ---------- customers at the kitchen table ----------
+  // ---------- customers at the front table ----------
 
   private resetDynamic(): void {
     this.deps.tweener.cancelAll(this);
@@ -459,6 +506,7 @@ export class ShopScene {
   }
 
   update(dtSeconds: number): void {
+    if (this.geo && this.deps.game.state.currentLocation !== this.location) this.layout(this.size.w, this.size.h);
     const g = this.geo;
     if (!g) return;
     this.time += dtSeconds;
@@ -488,6 +536,7 @@ export class ShopScene {
       duration: ms,
       ease: ease.linear,
       update: (t) => {
+        if (c.destroyed) return;
         c.x = lerp(fromX, toX, ease.inOutSine(t));
         c.y = g.floorY - Math.abs(Math.sin(t * Math.PI * 5)) * bob;
       },
@@ -519,7 +568,8 @@ export class ShopScene {
     this.dynamicLayer.addChild(device);
     this.tableDevice = device;
     this.deps.sound.play('pop');
-    void this.deps.tweener.to({ owner: this, duration: 320, ease: ease.outBack, update: (t) => device.scale.set(t) });
+    // Guards: tapping the table mid-pop hides (destroys) these before their tweens end.
+    void this.deps.tweener.to({ owner: this, duration: 320, ease: ease.outBack, update: (t) => !device.destroyed && device.scale.set(t) });
 
     const label = new Text({
       text: 'Tap to repair',
@@ -531,7 +581,7 @@ export class ShopScene {
     bubble.scale.set(0);
     this.dynamicLayer.addChild(bubble);
     this.bubble = bubble;
-    void this.deps.tweener.to({ owner: this, duration: 360, delay: 120, ease: ease.outBack, update: (t) => bubble.scale.set(t) });
+    void this.deps.tweener.to({ owner: this, duration: 360, delay: 120, ease: ease.outBack, update: (t) => !bubble.destroyed && bubble.scale.set(t) });
   }
 
   private hideTableDevice(): void {
@@ -541,7 +591,7 @@ export class ShopScene {
     for (const item of items) {
       const s0 = item.scale.x;
       void this.deps.tweener
-        .to({ owner: this, duration: 160, ease: ease.inCubic, update: (t) => item.scale.set(s0 * (1 - t)) })
+        .to({ owner: this, duration: 160, ease: ease.inCubic, update: (t) => !item.destroyed && item.scale.set(s0 * (1 - t)) })
         .then(() => {
           if (!item.destroyed) item.destroy({ children: true });
         });
@@ -568,6 +618,7 @@ export class ShopScene {
         duration: 380,
         ease: ease.linear,
         update: (t) => {
+          if (c.destroyed) return;
           c.y = g.floorY - Math.sin(t * Math.PI) * hop;
         },
       })

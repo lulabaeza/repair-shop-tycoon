@@ -2,7 +2,7 @@
  * Typed loader for src/data/economy.json — the single source of truth for balance numbers.
  * Pure TypeScript: no DOM or Pixi imports, so the simulation and tests can use it.
  */
-import rawEconomy from '../data/economy.json';
+import rawEconomy from '../data/economy.json' with { type: 'json' };
 
 export interface GlobalConfig {
   costGrowthPerPurchase: number;
@@ -24,7 +24,40 @@ export interface DeviceConfig {
   repairTimeSeconds: number;
   technicianBaseCost: number;
   location: string;
+  /** Common parts this device can drop (ids from salvage.parts, not the rare one). */
+  salvage: string[];
   repairSteps: string[];
+}
+
+export interface PartConfig {
+  id: string;
+  name: string;
+  /** Only from hand repairs, rolled separately (rareDropChance). */
+  rare: boolean;
+}
+
+export interface SalvageConfig {
+  /** Chance a hand repair drops one common part of its device. */
+  handDropChance: number;
+  /** Chance a hand repair also drops the rare part. */
+  rareDropChance: number;
+  /** A staffed bench sets aside one common part this often. */
+  benchSalvageSeconds: number;
+  parts: PartConfig[];
+}
+
+export type GadgetEffect =
+  | { kind: 'device'; device: string; multiplier: number }
+  | { kind: 'all'; multiplier: number }
+  /** Keeps the best bench at the player's location boosted, as if tapped. */
+  | { kind: 'auto-tap' };
+
+/** Crafted once from parts; a lasting boost. */
+export interface GadgetConfig {
+  id: string;
+  name: string;
+  recipe: Record<string, number>;
+  effect: GadgetEffect;
 }
 
 export interface LocationConfig {
@@ -44,6 +77,8 @@ export interface ToolConfig {
 
 export interface ManagersConfig {
   costPerLocation: Record<string, number>;
+  /** Perk: extra income at the manager's own location (0.1 = +10%). */
+  incomeBonus: Record<string, number>;
 }
 
 export interface PrestigeConfig {
@@ -64,6 +99,7 @@ export interface PacingTargets {
   firstUpgradeSeconds: number;
   firstTechnicianMinutes: number;
   storefrontMinutes: [number, number];
+  mallKioskMinutes: [number, number];
   firstPrestigeDays: [number, number];
   laterRunSpeedup: number;
 }
@@ -75,6 +111,8 @@ export interface EconomyConfig {
   locations: LocationConfig[];
   tools: ToolConfig[];
   managers: ManagersConfig;
+  salvage: SalvageConfig;
+  gadgets: GadgetConfig[];
   prestige: PrestigeConfig;
   manualRepair: ManualRepairConfig;
   pacingTargets: PacingTargets;
@@ -185,11 +223,16 @@ function parseLocation(v: unknown, i: number): LocationConfig {
   };
 }
 
-function parseDevice(v: unknown, i: number, locationIds: Set<string>): DeviceConfig {
+function parseDevice(v: unknown, i: number, locationIds: Set<string>, commonParts: Set<string>): DeviceConfig {
   const p = `devices[${i}]`;
   const o = obj(v, p);
   const location = str(o, 'location', p);
   if (!locationIds.has(location)) fail(`${p}.location`, `refers to unknown location "${location}"`);
+  const salvage = arr(o['salvage'], `${p}.salvage`).map((s, j) => {
+    if (typeof s !== 'string' || !commonParts.has(s)) fail(`${p}.salvage[${j}]`, `must be a common part id (got ${JSON.stringify(s)})`);
+    return s;
+  });
+  if (salvage.length === 0) fail(`${p}.salvage`, 'must not be empty');
   const steps = arr(o['repairSteps'], `${p}.repairSteps`).map((s, j) => {
     if (typeof s !== 'string' || s.length === 0) fail(`${p}.repairSteps[${j}]`, 'must be a non-empty string');
     return s;
@@ -203,8 +246,61 @@ function parseDevice(v: unknown, i: number, locationIds: Set<string>): DeviceCon
     repairTimeSeconds: num(o, 'repairTimeSeconds', p, { gt: 0 }),
     technicianBaseCost: num(o, 'technicianBaseCost', p, { gt: 0 }),
     location,
+    salvage,
     repairSteps: steps,
   };
+}
+
+function parseSalvage(v: unknown): SalvageConfig {
+  const p = 'salvage';
+  const o = obj(v, p);
+  const parts = arr(o['parts'], `${p}.parts`).map((x, i): PartConfig => {
+    const pp = `${p}.parts[${i}]`;
+    const po = obj(x, pp);
+    const rare = po['rare'];
+    if (rare !== undefined && typeof rare !== 'boolean') fail(`${pp}.rare`, 'must be true or false');
+    return { id: str(po, 'id', pp), name: str(po, 'name', pp), rare: rare === true };
+  });
+  if (!parts.some((x) => !x.rare)) fail(`${p}.parts`, 'needs at least one common part');
+  uniqueIds(parts, `${p}.parts`);
+  return {
+    handDropChance: num(o, 'handDropChance', p, { min: 0, max: 1 }),
+    rareDropChance: num(o, 'rareDropChance', p, { min: 0, max: 1 }),
+    benchSalvageSeconds: num(o, 'benchSalvageSeconds', p, { gt: 0 }),
+    parts,
+  };
+}
+
+function parseGadget(v: unknown, i: number, partIds: Set<string>, deviceIds: Set<string>): GadgetConfig {
+  const p = `gadgets[${i}]`;
+  const o = obj(v, p);
+  const recipeIn = obj(o['recipe'], `${p}.recipe`);
+  const recipe: Record<string, number> = {};
+  for (const [part, n] of Object.entries(recipeIn)) {
+    if (!partIds.has(part)) fail(`${p}.recipe`, `refers to unknown part "${part}"`);
+    recipe[part] = checkNum(n, `${p}.recipe.${part}`, { gt: 0, integer: true });
+  }
+  if (Object.keys(recipe).length === 0) fail(`${p}.recipe`, 'must not be empty');
+  const e = obj(o['effect'], `${p}.effect`);
+  const ep = `${p}.effect`;
+  let effect: GadgetEffect;
+  switch (e['kind']) {
+    case 'device': {
+      const device = str(e, 'device', ep);
+      if (!deviceIds.has(device)) fail(`${ep}.device`, `refers to unknown device "${device}"`);
+      effect = { kind: 'device', device, multiplier: num(e, 'multiplier', ep, { gt: 1 }) };
+      break;
+    }
+    case 'all':
+      effect = { kind: 'all', multiplier: num(e, 'multiplier', ep, { gt: 1 }) };
+      break;
+    case 'auto-tap':
+      effect = { kind: 'auto-tap' };
+      break;
+    default:
+      fail(`${ep}.kind`, 'must be "device", "all" or "auto-tap"');
+  }
+  return { id: str(o, 'id', p), name: str(o, 'name', p), recipe, effect };
 }
 
 function parseTool(v: unknown, i: number): ToolConfig {
@@ -229,7 +325,15 @@ function parseManagers(v: unknown, locationIds: Set<string>): ManagersConfig {
   for (const key of Object.keys(costs)) {
     if (!locationIds.has(key)) fail(`${p}.costPerLocation`, `refers to unknown location "${key}"`);
   }
-  return { costPerLocation };
+  const bonuses = obj(o['incomeBonus'], `${p}.incomeBonus`);
+  const incomeBonus: Record<string, number> = {};
+  for (const id of locationIds) {
+    incomeBonus[id] = num(bonuses, id, `${p}.incomeBonus`, { min: 0, max: 10 });
+  }
+  for (const key of Object.keys(bonuses)) {
+    if (!locationIds.has(key)) fail(`${p}.incomeBonus`, `refers to unknown location "${key}"`);
+  }
+  return { costPerLocation, incomeBonus };
 }
 
 function parsePrestige(v: unknown): PrestigeConfig {
@@ -258,6 +362,7 @@ function parsePacing(v: unknown): PacingTargets {
     firstUpgradeSeconds: num(o, 'firstUpgradeSeconds', p, { gt: 0 }),
     firstTechnicianMinutes: num(o, 'firstTechnicianMinutes', p, { gt: 0 }),
     storefrontMinutes: numRange(o, 'storefrontMinutes', p),
+    mallKioskMinutes: numRange(o, 'mallKioskMinutes', p),
     firstPrestigeDays: numRange(o, 'firstPrestigeDays', p),
     laterRunSpeedup: num(o, 'laterRunSpeedup', p, { gt: 0, max: 1 }),
   };
@@ -281,9 +386,17 @@ export function parseEconomy(raw: unknown): EconomyConfig {
   uniqueIds(locations, 'locations');
   const locationIds = new Set(locations.map((l) => l.id));
 
-  const devices = arr(root['devices'], 'devices').map((d, i) => parseDevice(d, i, locationIds));
+  const salvage = parseSalvage(root['salvage']);
+  const commonParts = new Set(salvage.parts.filter((x) => !x.rare).map((x) => x.id));
+
+  const devices = arr(root['devices'], 'devices').map((d, i) => parseDevice(d, i, locationIds, commonParts));
   if (devices.length === 0) fail('devices', 'must not be empty');
   uniqueIds(devices, 'devices');
+
+  const partIds = new Set(salvage.parts.map((x) => x.id));
+  const deviceIds = new Set(devices.map((d) => d.id));
+  const gadgets = arr(root['gadgets'], 'gadgets').map((g, i) => parseGadget(g, i, partIds, deviceIds));
+  uniqueIds(gadgets, 'gadgets');
 
   return {
     version: num(root, 'version', '(root)', { min: 1, integer: true }),
@@ -292,6 +405,8 @@ export function parseEconomy(raw: unknown): EconomyConfig {
     locations,
     tools: parseTools(root['tools']),
     managers: parseManagers(root['managers'], locationIds),
+    salvage,
+    gadgets,
     prestige: parsePrestige(root['prestige']),
     manualRepair: parseManualRepair(root['manualRepair']),
     pacingTargets: parsePacing(root['pacingTargets']),
@@ -311,6 +426,12 @@ export function getTool(id: string, config: EconomyConfig = economy): ToolConfig
   const t = config.tools.find((x) => x.id === id);
   if (!t) throw new Error(`Unknown tool "${id}"`);
   return t;
+}
+
+export function getGadget(id: string, config: EconomyConfig = economy): GadgetConfig {
+  const g = config.gadgets.find((x) => x.id === id);
+  if (!g) throw new Error(`Unknown gadget "${id}"`);
+  return g;
 }
 
 export function getLocation(id: string, config: EconomyConfig = economy): LocationConfig {

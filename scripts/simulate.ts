@@ -1,6 +1,6 @@
 /// <reference types="node" />
 /**
- * Run: npm run simulate [-- --idle | --no-boost] [--hours=72]
+ * Run: npm run simulate [-- --goal | --idle | --no-boost] [--hours=72]
  * Prints when things unlock in a greedy headless playthrough vs the pacing targets.
  */
 import { economy } from '../src/core/config';
@@ -17,7 +17,13 @@ const SHEET_UNLOCK_MINUTES: Record<string, number> = {
 };
 
 const args = process.argv.slice(2);
-const player: PlayerStyle = args.includes('--idle') ? 'idle' : args.includes('--no-boost') ? 'no-boost' : 'active';
+const player: PlayerStyle = args.includes('--goal')
+  ? 'goal'
+  : args.includes('--idle')
+    ? 'idle'
+    : args.includes('--no-boost')
+      ? 'no-boost'
+      : 'active';
 const hoursArg = args.find((a) => a.startsWith('--hours='));
 const hours = hoursArg ? Number(hoursArg.split('=')[1]) : 72;
 if (!(hours > 0)) throw new Error(`Bad --hours value: ${hoursArg}`);
@@ -66,9 +72,16 @@ for (const d of economy.devices) {
 for (const t of economy.tools) {
   rows.push([`${t.name} bought`, show(at(`tool:${t.id}`)), '-', '']);
 }
+for (const g of economy.gadgets) {
+  rows.push([`${g.name} crafted`, show(at(`gadget:${g.id}`)), '-', '']);
+}
 const [sfLo, sfHi] = targets.storefrontMinutes;
 rows.push(['Storefront opened', show(at('location:storefront')), `${sfLo}-${sfHi}m`, verdictRange(at('location:storefront'), sfLo * 60, sfHi * 60)]);
-rows.push(['Mall kiosk cost earned (lifetime)', show(at('earned:mall-kiosk')), '-', 'info: no devices there until M6']);
+const [mkLo, mkHi] = targets.mallKioskMinutes;
+rows.push(['Mall kiosk opened', show(at('location:mall-kiosk')), `${mkLo}-${mkHi}m`, verdictRange(at('location:mall-kiosk'), mkLo * 60, mkHi * 60)]);
+for (const l of economy.locations) {
+  rows.push([`${l.name} manager hired`, show(at(`manager:${l.id}`)), '-', '']);
+}
 const [pLo, pHi] = targets.firstPrestigeDays;
 rows.push(['Reputation 1 possible', show(at('reputation-1')), '-', 'info: earliest a sale gives anything']);
 rows.push(['First prestige worth it', '(M8)', `${pLo}-${pHi} days`, 'needs the M8 prestige model']);

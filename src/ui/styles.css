@@ -222,6 +222,12 @@ body {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  width: 100%;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
 }
 
 .goal-row {
@@ -251,6 +257,7 @@ body {
 }
 
 .goal-track {
+  display: block;
   height: 10px;
   margin-top: 4px;
   border-radius: 999px;
@@ -259,6 +266,7 @@ body {
 }
 
 .goal-bar {
+  display: block;
   height: 100%;
   width: 0;
   border-radius: 999px;
@@ -755,4 +763,361 @@ body {
   font-size: 12px;
   font-weight: 700;
   opacity: 0.45;
+}
+
+/* ---------- map ---------- */
+
+#app.closeup .map-btn {
+  display: none;
+}
+
+.map-hint {
+  min-height: 48px;
+  border: 2px dashed var(--wood);
+  border-radius: var(--radius);
+  background: var(--panel);
+  color: var(--text);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.map-hint[hidden] {
+  display: none;
+}
+
+.map-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 88px;
+  padding: 10px;
+  background: var(--wall);
+  border-radius: var(--radius);
+}
+
+.map-btn-go {
+  width: 100px;
+  min-width: 0;
+  line-height: 1.15;
+  font-size: 14px;
+  font-weight: 800;
+}
+
+.map-btn-go.inert {
+  font-size: 12px;
+}
+
+/* Little illustrations built from three shapes each. */
+.map-art {
+  position: relative;
+  flex: none;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
+  background: var(--panel);
+  overflow: hidden;
+}
+
+.map-art i {
+  position: absolute;
+  display: block;
+  border-radius: 4px;
+}
+
+/* Kitchen table: window, table top, legs. */
+.map-art-kitchen-table .a {
+  left: 18px;
+  top: 8px;
+  width: 28px;
+  height: 20px;
+  background: #bfd7ea;
+  border: 3px solid var(--wood-dark);
+}
+
+.map-art-kitchen-table .b {
+  left: 8px;
+  top: 38px;
+  width: 48px;
+  height: 8px;
+  background: var(--wood);
+}
+
+.map-art-kitchen-table .c {
+  left: 14px;
+  top: 46px;
+  width: 36px;
+  height: 12px;
+  border-inline: 6px solid var(--wood-dark);
+  border-radius: 0;
+}
+
+/* Storefront: awning, window, door. */
+.map-art-storefront .a {
+  left: 6px;
+  top: 10px;
+  width: 52px;
+  height: 11px;
+  background: repeating-linear-gradient(90deg, #e59a7a 0 9px, var(--floor) 9px 18px);
+}
+
+.map-art-storefront .b {
+  left: 8px;
+  top: 27px;
+  width: 26px;
+  height: 22px;
+  background: #bfd7ea;
+}
+
+.map-art-storefront .c {
+  left: 40px;
+  top: 27px;
+  width: 16px;
+  height: 31px;
+  background: var(--wood-dark);
+}
+
+/* Mall kiosk: canopy, posts, counter. */
+.map-art-mall-kiosk .a {
+  left: 8px;
+  top: 10px;
+  width: 48px;
+  height: 10px;
+  background: #e59a7a;
+}
+
+.map-art-mall-kiosk .b {
+  left: 14px;
+  top: 18px;
+  width: 36px;
+  height: 22px;
+  border-inline: 4px solid #7c8fb0;
+  border-radius: 0;
+}
+
+.map-art-mall-kiosk .c {
+  left: 8px;
+  top: 40px;
+  width: 48px;
+  height: 18px;
+  background: #c8a2c8;
+  border-top: 5px solid var(--wood);
+}
+
+
+/* ---------- workshop ---------- */
+
+#app.closeup .workshop-btn {
+  display: none;
+}
+
+.icon-btn[hidden] {
+  display: none;
+}
+
+.workshop-btn {
+  position: relative;
+}
+
+.workshop-btn.bump {
+  animation: bump 0.3s ease-out;
+}
+
+.workshop-btn .badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: #e59a7a;
+  color: var(--panel);
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 20px;
+  text-align: center;
+  box-shadow: 0 2px 0 rgba(74, 59, 48, 0.15);
+}
+
+.workshop-btn .badge[hidden] {
+  display: none;
+}
+
+/* Parts drawn with CSS: --part is the fill colour (src/data/workshop.ts). */
+.part-icon {
+  position: relative;
+  flex: none;
+  display: inline-block;
+  width: 22px;
+  height: 22px;
+}
+
+.part-icon::before,
+.part-icon::after {
+  content: '';
+  position: absolute;
+}
+
+.part-screw::before {
+  inset: 1px;
+  border-radius: 50%;
+  background: var(--part);
+  border: 2px solid #4f5b73;
+}
+
+.part-screw::after {
+  left: 50%;
+  top: 50%;
+  width: 10px;
+  height: 2px;
+  margin: -1px 0 0 -5px;
+  background: #4f5b73;
+  box-shadow: 0 0 0 0 #4f5b73;
+  transform: rotate(45deg);
+}
+
+.part-screen::before {
+  inset: 0 4px;
+  border-radius: 4px;
+  background: var(--part);
+  border: 3px solid #4f5b73;
+}
+
+.part-battery::before {
+  inset: 3px 5px 0;
+  border-radius: 4px;
+  background: var(--part);
+  border: 2px solid #4f5b73;
+}
+
+.part-battery::after {
+  left: 50%;
+  top: 0;
+  width: 6px;
+  height: 3px;
+  margin-left: -3px;
+  border-radius: 2px 2px 0 0;
+  background: #4f5b73;
+}
+
+.part-chip::before {
+  inset: 0;
+  border: 3px dotted #9a7b63;
+  border-radius: 3px;
+}
+
+.part-chip::after {
+  inset: 4px;
+  border-radius: 3px;
+  background: var(--part);
+}
+
+/* A long, scrolling sheet: children keep their height instead of squeezing together. */
+.workshop > * {
+  flex-shrink: 0;
+}
+
+.parts-shelf {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 6px;
+}
+
+.shelf-part {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 8px 2px 6px;
+  border-radius: 14px;
+  background: var(--wall);
+  transition: opacity 0.2s ease;
+}
+
+.shelf-part.empty {
+  opacity: 0.5;
+}
+
+.shelf-part.rare {
+  background: #fbeec4;
+}
+
+.shelf-count {
+  font-size: 18px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.shelf-name {
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.7;
+  text-align: center;
+  line-height: 1.1;
+}
+
+.gadget-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  background: var(--wall);
+  border-radius: var(--radius);
+}
+
+.gadget-card.owned {
+  opacity: 0.75;
+}
+
+.gadget-effect {
+  font-size: 13px;
+  font-weight: 800;
+  color: #5f8f5f;
+}
+
+.gadget-gain {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--coin-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.gadget-gain[hidden] {
+  display: none;
+}
+
+.recipe {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+
+.recipe-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px 2px 4px;
+  border-radius: 999px;
+  background: var(--panel);
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+
+.recipe-chip .part-icon {
+  width: 16px;
+  height: 16px;
+}
+
+.recipe-chip.done {
+  background: #d8ead2;
+}
+
+.gadget-btn {
+  min-width: 76px;
+  font-size: 15px;
+  font-weight: 800;
 }

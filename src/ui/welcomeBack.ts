@@ -56,6 +56,10 @@ export function showWelcomeBack(kind: 'earnings' | 'tip', r: OfflineResult, deps
   coins.append(coinValue, el('span', 'stat-label', 'coins earned'));
   stats.append(repairs, coins);
   c.append(stats);
+  const parts = Object.values(r.parts).reduce((a, b) => a + b, 0);
+  if (parts > 0) {
+    c.append(el('p', 'modal-text small', `Your technicians also set aside ${parts} ${parts === 1 ? 'part' : 'parts'} for the workshop.`));
+  }
   if (r.capped) {
     c.append(el('p', 'modal-note', `Your managers cover up to ${formatDuration(r.seconds)} at a time.`));
   }

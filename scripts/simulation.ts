@@ -6,6 +6,9 @@
  * - Time advances event to event: income is constant between purchases, so `tick` with a
  *   large dt is exact.
  * - Player styles:
+ *   'goal'     — plays like 'active' by hand, but follows the next-goal card: buys the goal as
+ *                soon as it can afford it, and in the meantime only buys things that get it to
+ *                the goal sooner. Closest to a real player chasing the card.
  *   'active'   — plays nonstop, earning the better of (a) hand-repairing the best unlocked
  *                device at its repairTimeSeconds, or (b) tapping a technician bench (2x boost).
  *   'no-boost' — plays nonstop by hand repairs only, never taps technician benches.
@@ -16,20 +19,23 @@
  *   Unlocking a device is bundled with its first technician (an unlock alone earns nothing),
  *   and a locked location is bundled with the device that needs it.
  */
-import { buyTechnicians, buyTool, earn, unlockDevice, unlockLocation } from '../src/core/actions';
+import { buyTechnicians, buyTool, earn, hireManager, unlockDevice, unlockLocation } from '../src/core/actions';
 import { economy, type EconomyConfig } from '../src/core/config';
 import {
   deviceIncomePerSecond,
   deviceUnlockCost,
   locationUnlockCost,
+  managerCost,
   manualRepairPayout,
   technicianCost,
   totalIncomePerSecond,
 } from '../src/core/economy';
+import { nextGoal } from '../src/core/goals';
 import { createInitialState, type GameState } from '../src/core/state';
 import { tick } from '../src/core/tick';
+import { addParts, craftGadget, rarePart } from '../src/core/workshop';
 
-export type PlayerStyle = 'active' | 'no-boost' | 'idle';
+export type PlayerStyle = 'goal' | 'active' | 'no-boost' | 'idle';
 
 export interface SimOptions {
   player: PlayerStyle;
@@ -79,23 +85,48 @@ function hasAnyTechnician(s: GameState): boolean {
   return Object.values(s.devices).some((d) => d.technicians > 0);
 }
 
-/** Extra coins/s the player earns by hand (hand repairs or bench boost), per the model above. */
-export function playerRate(s: GameState, player: PlayerStyle, config: EconomyConfig): number {
-  if (player === 'idle' && hasAnyTechnician(s)) return 0;
-  let best = 0;
+/**
+ * The homemade robot keeps the best bench boosted. The sim player stands wherever is best,
+ * so the robot's pick is the best bench anywhere.
+ */
+function robotBench(s: GameState, config: EconomyConfig): string | null {
+  const has = config.gadgets.some((g) => g.effect.kind === 'auto-tap' && s.gadgets[g.id]);
+  if (!has) return null;
+  let best: string | null = null;
+  let income = 0;
   for (const d of config.devices) {
-    if (!s.devices[d.id]?.unlocked) continue;
-    best = Math.max(best, manualRepairPayout(s, d.id, config) / d.repairTimeSeconds);
-    if (player === 'active') {
-      const passive = deviceIncomePerSecond(s, d.id, {}, config);
-      best = Math.max(best, passive * (config.global.manualTapBoostMultiplier - 1));
-    }
+    const x = deviceIncomePerSecond(s, d.id, {}, config);
+    if (x > income) [best, income] = [d.id, x];
   }
   return best;
 }
 
+/** What the player does by hand: coins/s on top of passive income, and the device repaired by hand (if any). */
+function playerActivity(s: GameState, player: PlayerStyle, config: EconomyConfig): { rate: number; handDevice: string | null } {
+  if (player === 'idle' && hasAnyTechnician(s)) return { rate: 0, handDevice: null };
+  const robot = robotBench(s, config);
+  let best = 0;
+  let handDevice: string | null = null;
+  for (const d of config.devices) {
+    if (!s.devices[d.id]?.unlocked) continue;
+    const hand = manualRepairPayout(s, d.id, config) / d.repairTimeSeconds;
+    if (hand > best) [best, handDevice] = [hand, d.id];
+    if ((player === 'active' || player === 'goal') && d.id !== robot) {
+      const passive = deviceIncomePerSecond(s, d.id, {}, config);
+      const boost = passive * (config.global.manualTapBoostMultiplier - 1);
+      if (boost > best) [best, handDevice] = [boost, null];
+    }
+  }
+  return { rate: best, handDevice };
+}
+
+/** Extra coins/s the player earns by hand (hand repairs or bench boost), per the model above. */
+export function playerRate(s: GameState, player: PlayerStyle, config: EconomyConfig): number {
+  return playerActivity(s, player, config).rate;
+}
+
 export function effectiveRate(s: GameState, player: PlayerStyle, config: EconomyConfig): number {
-  return totalIncomePerSecond(s, null, config) + playerRate(s, player, config);
+  return totalIncomePerSecond(s, robotBench(s, config), config) + playerRate(s, player, config);
 }
 
 /** The rate a player style judges purchases by: idle players only care about passive income. */
@@ -108,6 +139,15 @@ function listOptions(s: GameState, config: EconomyConfig): Option[] {
   for (const t of config.tools) {
     if (s.tools[t.id]) continue;
     options.push({ key: `tool:${t.id}`, label: `buy ${t.name}`, cost: t.cost, apply: (x) => buyTool(x, t.id, config) });
+  }
+  for (const l of config.locations) {
+    if (!s.locations[l.id]!.unlocked || s.managers[l.id]) continue;
+    options.push({
+      key: `manager:${l.id}`,
+      label: `hire the ${l.name} manager`,
+      cost: managerCost(l.id, config),
+      apply: (x) => hireManager(x, l.id, config),
+    });
   }
   for (const d of config.devices) {
     const ds = s.devices[d.id]!;
@@ -137,6 +177,23 @@ function listOptions(s: GameState, config: EconomyConfig): Option[] {
   return options;
 }
 
+/** The purchase the next-goal card points at, or null when every goal is done. */
+function goalOption(s: GameState, config: EconomyConfig): Option | null {
+  const g = nextGoal(s, config);
+  switch (g.kind) {
+    case 'device':
+      return { key: `unlock:${g.id}`, label: g.label, cost: g.cost, apply: (x) => unlockDevice(x, g.id, config) };
+    case 'location':
+      return { key: `location:${g.id}`, label: g.label, cost: g.cost, apply: (x) => unlockLocation(x, g.id, config) };
+    case 'manager':
+      return { key: `manager:${g.id}`, label: g.label, cost: g.cost, apply: (x) => hireManager(x, g.id, config) };
+    case 'tool':
+      return { key: `tool:${g.id}`, label: g.label, cost: g.cost, apply: (x) => buyTool(x, g.id, config) };
+    case 'done':
+      return null;
+  }
+}
+
 export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
   const { config, player, maxSeconds } = opts;
   let s = createInitialState(config);
@@ -147,6 +204,8 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
   const checkpoints = [...opts.checkpoints].filter((c) => c <= maxSeconds).sort((a, b) => a - b);
   let nextCheckpoint = 0;
   let purchases = 0;
+  /** Fractional parts from hand repairs not yet on the shelf. */
+  const handParts: Record<string, number> = {};
 
   // Lifetime-earnings thresholds to time exactly (reputation 1, mall kiosk cost).
   const lifetimeMarks: { key: string; value: number }[] = [
@@ -183,10 +242,32 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
         mark(m.key, `lifetime earnings reach ${m.value}`, t + Math.max(0, (m.value - s.lifetimeEarnings) / rate));
       }
     }
-    const byHand = playerRate(s, player, config);
-    s = tick(s, dt, {}, config);
+    const { rate: byHand, handDevice } = playerActivity(s, player, config);
+    s = tick(s, dt, { boostedDeviceId: robotBench(s, config) }, config);
     s = earn(s, byHand * dt);
+    // Hand repairs drop parts at the expected rate (fractions carried until whole).
+    if (handDevice) {
+      const d = config.devices.find((x) => x.id === handDevice)!;
+      const repairs = dt / d.repairTimeSeconds;
+      for (const part of d.salvage) handParts[part] = (handParts[part] ?? 0) + (repairs * config.salvage.handDropChance) / d.salvage.length;
+      const rare = rarePart(config);
+      if (rare) handParts[rare] = (handParts[rare] ?? 0) + repairs * config.salvage.rareDropChance;
+      const whole: Record<string, number> = {};
+      for (const [part, x] of Object.entries(handParts)) {
+        whole[part] = Math.floor(x);
+        handParts[part] = x - whole[part]!;
+      }
+      s = addParts(s, whole);
+    }
     t += dt;
+    // Gadgets cost no coins: build each as soon as its parts are on the shelf.
+    for (const g of config.gadgets) {
+      const next = craftGadget(s, g.id, config);
+      if (next !== s) {
+        s = next;
+        mark(`gadget:${g.id}`, `crafted ${g.name}`);
+      }
+    }
   };
 
   /** Advance, stopping at checkpoints to snapshot. */
@@ -200,11 +281,34 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
     advanceRaw(end - t);
   };
 
-  let guard = 0;
-  while (t < maxSeconds && guard++ < 1_000_000) {
+  /** Buy now (topping up a few ms if float rounding leaves us a hair short) and record firsts. */
+  const buy = (option: Option) => {
+    let next = option.apply(s);
+    for (let i = 0; next === s && i < 10; i++) {
+      advance(0.01);
+      next = option.apply(s);
+    }
+    if (next === s) throw new Error(`Simulation stuck: could not afford "${option.label}"`);
+    s = next;
+    purchases++;
+    mark('first-purchase', `first purchase: ${option.label}`);
+    if (option.key.startsWith('tool:') || option.key.startsWith('manager:')) mark(option.key, option.label);
+    if (option.key.startsWith('tech:') || (option.key.startsWith('unlock:') && player !== 'goal')) {
+      mark('first-technician', 'first technician hired');
+    }
+    for (const d of config.devices) {
+      if (d.unlockCost > 0 && s.devices[d.id]!.unlocked) mark(`device:${d.id}`, `${d.name} unlocked`);
+    }
+    for (const l of config.locations) {
+      if (l.unlockCost > 0 && s.locations[l.id]!.unlocked) mark(`location:${l.id}`, `${l.name} opened`);
+    }
+  };
+
+  /** Greedy pick: lowest (time to afford + payback). */
+  const greedyPick = () => {
     const rate = effectiveRate(s, player, config);
     const value = valueRate(s, player, config);
-    let best: { option: Option; wait: number; score: number } | null = null;
+    let best: { option: Option; wait: number; score: number; gain: number } | null = null;
     for (const option of listOptions(s, config)) {
       const after = option.apply({ ...s, coins: Number.MAX_VALUE });
       const gain = valueRate(after, player, config) - value;
@@ -212,37 +316,59 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
       const short = Math.max(0, option.cost - s.coins);
       const wait = short === 0 ? 0 : rate > 0 ? short / rate : Infinity;
       const score = wait + option.cost / gain;
-      if (!best || score < best.score) best = { option, wait, score };
+      if (!best || score < best.score) best = { option, wait, score, gain };
     }
-    if (!best || !Number.isFinite(best.wait)) break;
+    return best;
+  };
 
+  let guard = 0;
+  while (t < maxSeconds && guard++ < 2_000_000) {
+    if (player === 'goal') {
+      const goal = goalOption(s, config);
+      if (goal) {
+        if (goal.cost <= s.coins) {
+          buy(goal);
+          continue;
+        }
+        // Meanwhile, buy only what gets us to the goal sooner.
+        const rate = effectiveRate(s, player, config);
+        const without = (goal.cost - s.coins) / rate;
+        let pick: Option | null = null;
+        let bestTime = without;
+        for (const option of listOptions(s, config)) {
+          if (option.cost > s.coins || option.key === goal.key) continue;
+          const after = option.apply(s);
+          const gain = effectiveRate(after, player, config) - rate;
+          if (!(gain > 0)) continue;
+          const withIt = (goal.cost - after.coins) / (rate + gain);
+          if (withIt < bestTime) {
+            bestTime = withIt;
+            pick = option;
+          }
+        }
+        if (pick) {
+          buy(pick);
+          continue;
+        }
+        // Nothing helps right now: play on a little (cheaper helpers become affordable).
+        const step = Math.max(0.01, Math.min(without, 10));
+        if (t + step > maxSeconds) {
+          advance(maxSeconds - t);
+          break;
+        }
+        advance(step);
+        continue;
+      }
+    }
+
+    const best = greedyPick();
+    if (!best || !Number.isFinite(best.wait)) break;
     if (t + best.wait > maxSeconds) {
       advance(maxSeconds - t);
       break;
     }
     advance(best.wait);
-    let next = best.option.apply(s);
-    // Float rounding can leave us a hair short: top up with a few ms of play.
-    for (let i = 0; next === s && i < 10; i++) {
-      advance(0.01);
-      next = best.option.apply(s);
-    }
-    if (next === s) throw new Error(`Simulation stuck: could not afford "${best.option.label}"`);
-    s = next;
-    purchases++;
-
-    mark('first-purchase', `first purchase: ${best.option.label}`);
-    if (best.option.key.startsWith('tool:')) mark(best.option.key, best.option.label);
-    if (best.option.key.startsWith('tech:') || best.option.key.startsWith('unlock:')) {
-      mark('first-technician', 'first technician hired');
-    }
-    if (best.option.key.startsWith('unlock:')) {
-      const id = best.option.key.slice('unlock:'.length);
-      mark(`device:${id}`, best.option.label);
-    }
-    for (const l of config.locations) {
-      if (l.unlockCost > 0 && s.locations[l.id]!.unlocked) mark(`location:${l.id}`, `${l.name} opened`);
-    }
+    buy(best.option);
   }
 
   while (nextCheckpoint < checkpoints.length && checkpoints[nextCheckpoint]! <= t) {

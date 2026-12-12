@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buyTechnicians, completeManualRepair, earn, unlockDevice, unlockLocation } from '../src/core/actions';
 import { bulkCost, deviceUnlockCost, locationUnlockCost } from '../src/core/economy';
+import { economy, getDevice } from '../src/core/config';
 import { createInitialState, type GameState } from '../src/core/state';
 
 function rich(coins: number): GameState {
@@ -57,7 +58,7 @@ describe('buyTechnicians', () => {
   });
 
   it('buys x10 at the bulk price', () => {
-    const cost = bulkCost(15, 1.15, 0, 10);
+    const cost = bulkCost(15, economy.global.costGrowthPerPurchase, 0, 10);
     const s = buyTechnicians(rich(cost), 'smartphone', 10);
     expect(s.devices['smartphone']!.technicians).toBe(10);
     expect(s.coins).toBeCloseTo(0, 6);
@@ -67,7 +68,7 @@ describe('buyTechnicians', () => {
     const s = buyTechnicians(rich(1000), 'smartphone', 'max');
     const n = s.devices['smartphone']!.technicians;
     expect(n).toBeGreaterThan(0);
-    expect(s.coins).toBeLessThan(15 * 1.15 ** n);
+    expect(s.coins).toBeLessThan(15 * economy.global.costGrowthPerPurchase ** n);
   });
 
   it('does nothing when it cannot happen (same object back)', () => {
@@ -84,15 +85,15 @@ describe('buyTechnicians', () => {
 
 describe('unlocks', () => {
   it('unlocks a kitchen-table device when affordable', () => {
-    const s = unlockDevice(rich(3000), 'tablet');
+    const s = unlockDevice(rich(getDevice('tablet').unlockCost), 'tablet');
     expect(s.devices['tablet']!.unlocked).toBe(true);
     expect(s.coins).toBe(0);
   });
 
   it('cannot unlock without coins, twice, or before its location', () => {
-    const poor = rich(2999);
+    const poor = rich(getDevice('tablet').unlockCost - 1);
     expect(unlockDevice(poor, 'tablet')).toBe(poor);
-    const once = unlockDevice(rich(10000), 'tablet');
+    const once = unlockDevice(rich(getDevice('tablet').unlockCost * 2), 'tablet');
     expect(unlockDevice(once, 'tablet')).toBe(once);
     const s = rich(1e9);
     expect(unlockDevice(s, 'laptop')).toBe(s);

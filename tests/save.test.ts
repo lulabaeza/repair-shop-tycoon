@@ -16,7 +16,7 @@ import {
   type KeyValueStore,
 } from '../src/core/save';
 import { createInitialState, SAVE_VERSION, type GameState } from '../src/core/state';
-import { locationIncomePerSecond } from '../src/core/economy';
+import { locationIncomePerSecond, manualRepairPayout } from '../src/core/economy';
 
 function memoryStore(): KeyValueStore & { data: Map<string, string> } {
   const data = new Map<string, string>();
@@ -128,6 +128,28 @@ describe('save file', () => {
     expect(save.state.coins).toBe(s.coins);
   });
 
+  it('migrates a v3 save (before salvage): empty shelf, no gadgets', () => {
+    const s = midGame();
+    const { parts: _p, gadgets: _g, salvageProgress: _sp, ...v3State } = { ...s, saveVersion: 3 };
+    void [_p, _g, _sp];
+    const { save, migratedFrom } = parseSave(JSON.stringify({ saveVersion: 3, lastSavedAt: T0, state: v3State }));
+    expect(migratedFrom).toBe(3);
+    expect(save.state).toEqual(s);
+    expect(Object.values(save.state.parts).every((n) => n === 0)).toBe(true);
+    expect(Object.values(save.state.gadgets).every((g) => g === false)).toBe(true);
+  });
+
+  it('round-trips parts, gadgets and bench progress, and rejects a broken part count', () => {
+    const s = midGame();
+    s.parts['screw'] = 7;
+    s.parts['vintage-chip'] = 1;
+    s.gadgets['custom-charger'] = true;
+    s.salvageProgress['smartphone'] = 3.25;
+    expect(parseSave(serializeSave(s, T0)).save.state).toEqual(s);
+    const broken = { ...s, parts: { ...s.parts, screw: -2 } };
+    expect(() => parseSave(JSON.stringify({ saveVersion: SAVE_VERSION, lastSavedAt: T0, state: broken }))).toThrow(/parts\.screw/);
+  });
+
   it('fills in things added to the config since the save and drops unknown ids', () => {
     const s = midGame() as unknown as { devices: Record<string, unknown>; tools: Record<string, unknown> };
     delete s.devices['game-console'];
@@ -183,5 +205,20 @@ describe('save codes', () => {
     expect(() => importCode(CODE_PREFIX + '!!!notbase64')).toThrow(SaveError);
     const code = exportCode(midGame(), T0);
     expect(() => importCode(code.slice(0, code.length - 30))).toThrow(SaveError);
+  });
+});
+
+describe('manager perks', () => {
+  it('a manager adds incomeBonus to technicians and hand repairs at its own location only', () => {
+    const s = midGame();
+    s.managers['kitchen-table'] = false;
+    const phone0 = locationIncomePerSecond(s, 'kitchen-table');
+    const store0 = locationIncomePerSecond(s, 'storefront');
+    const hand0 = manualRepairPayout(s, 'smartphone');
+    s.managers['kitchen-table'] = true;
+    const bonus = 1 + economy.managers.incomeBonus['kitchen-table']!;
+    expect(locationIncomePerSecond(s, 'kitchen-table')).toBeCloseTo(phone0 * bonus, 9);
+    expect(manualRepairPayout(s, 'smartphone')).toBeCloseTo(hand0 * bonus, 9);
+    expect(locationIncomePerSecond(s, 'storefront')).toBeCloseTo(store0, 9);
   });
 });

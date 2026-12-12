@@ -2,7 +2,7 @@
   "_comment": "Single source of truth for balance. Mirrors the 'Repair Shop Tycoon economy model' sheet. Times in seconds, money in coins.",
   "version": 1,
   "global": {
-    "costGrowthPerPurchase": 1.15,
+    "costGrowthPerPurchase": 1.2,
     "milestoneThresholds": [10, 25, 50, 100],
     "milestoneSpeedMultiplier": 2,
     "manualTapBoostMultiplier": 2,
@@ -20,53 +20,69 @@
       "repairTimeSeconds": 3,
       "technicianBaseCost": 15,
       "location": "kitchen-table",
+      "salvage": ["screen", "screw"],
       "repairSteps": ["unscrew", "lift-screen", "place-screen", "power-on"]
     },
     {
       "id": "tablet",
       "name": "Tablet",
-      "unlockCost": 3000,
+      "unlockCost": 24000,
       "payout": 40,
       "repairTimeSeconds": 4.5,
       "technicianBaseCost": 300,
       "location": "kitchen-table",
+      "salvage": ["battery", "screw"],
       "repairSteps": ["unscrew", "open-back", "swap-battery", "close-back", "power-on"]
     },
     {
       "id": "flip-phone",
       "name": "Flip phone",
-      "unlockCost": 50000,
+      "unlockCost": 400000,
       "payout": 350,
       "repairTimeSeconds": 6.75,
       "technicianBaseCost": 6000,
       "location": "kitchen-table",
+      "salvage": ["battery", "screen"],
       "repairSteps": ["unscrew", "open-shell", "replace-keypad", "close-shell", "power-on"]
     },
     {
       "id": "laptop",
       "name": "Laptop",
-      "unlockCost": 750000,
+      "unlockCost": 6000000,
       "payout": 3000,
       "repairTimeSeconds": 10,
       "technicianBaseCost": 120000,
       "location": "storefront",
+      "salvage": ["chip", "screw"],
       "repairSteps": ["unscrew", "remove-bottom", "clean-fan", "apply-thermal-paste", "close", "power-on"]
     },
     {
       "id": "game-console",
       "name": "Game console",
-      "unlockCost": 7500000,
+      "unlockCost": 60000000,
       "payout": 25000,
       "repairTimeSeconds": 15,
       "technicianBaseCost": 2500000,
       "location": "storefront",
+      "salvage": ["chip", "screen"],
       "repairSteps": ["unscrew", "open-controller", "replace-joystick", "clean-fan", "close", "power-on"]
+    },
+    {
+      "id": "desktop-pc",
+      "name": "Desktop PC",
+      "unlockCost": 800000000,
+      "payout": 200000,
+      "repairTimeSeconds": 20,
+      "technicianBaseCost": 30000000,
+      "location": "mall-kiosk",
+      "salvage": ["chip", "battery"],
+      "repairSteps": ["unscrew", "open-side-panel", "reseat-gpu", "swap-psu", "close-side-panel", "power-on"]
     }
   ],
   "locations": [
     { "id": "kitchen-table", "name": "Kitchen table", "unlockCost": 0, "benches": 1 },
-    { "id": "storefront", "name": "Storefront", "unlockCost": 1500000, "benches": 3 },
-    { "id": "mall-kiosk", "name": "Mall kiosk", "unlockCost": 25000000, "benches": 2, "_note": "v1 stretch; second location that earns on its own" }
+    { "id": "storefront", "name": "Storefront", "unlockCost": 12000000, "benches": 3 },
+    { "id": "mall-kiosk", "name": "Mall kiosk", "unlockCost": 200000000, "benches": 2 }
   ],
   "tools": [
     { "id": "electric-screwdriver", "name": "Electric screwdriver", "cost": 25, "multiplier": 1.2 },
@@ -76,8 +92,73 @@
   ],
   "managers": {
     "_note": "A manager keeps a location earning while the game is closed. Costs are placeholders to tune.",
-    "costPerLocation": { "kitchen-table": 1000, "storefront": 1000000, "mall-kiosk": 50000000 }
+    "costPerLocation": { "kitchen-table": 1000, "storefront": 1000000, "mall-kiosk": 50000000 },
+    "_incomeBonusNote": "Perk: extra income (technicians and hand repairs) at the manager's own location. 0.1 = +10%.",
+    "incomeBonus": { "kitchen-table": 0.1, "storefront": 0.1, "mall-kiosk": 0.1 }
   },
+  "salvage": {
+    "_note": "Parts from repairs. A hand repair rolls once for a common part (from the device's 'salvage' list) and once for the rare part. Each staffed bench sets aside one common part every benchSalvageSeconds, cycling through its device's list (offline too, for managed locations).",
+    "handDropChance": 0.3,
+    "rareDropChance": 0.02,
+    "benchSalvageSeconds": 240,
+    "parts": [
+      { "id": "screw", "name": "Screws" },
+      { "id": "screen", "name": "Screens" },
+      { "id": "battery", "name": "Batteries" },
+      { "id": "chip", "name": "Chips" },
+      { "id": "vintage-chip", "name": "Vintage chip", "rare": true }
+    ]
+  },
+  "gadgets": [
+    {
+      "id": "custom-charger",
+      "name": "Custom charger",
+      "recipe": { "screen": 3, "screw": 4 },
+      "effect": { "kind": "device", "device": "smartphone", "multiplier": 1.5 }
+    },
+    {
+      "id": "power-bank",
+      "name": "Power bank",
+      "recipe": { "battery": 4, "screw": 5 },
+      "effect": { "kind": "device", "device": "tablet", "multiplier": 1.5 }
+    },
+    {
+      "id": "shop-radio",
+      "name": "Shop radio",
+      "recipe": { "screen": 5, "battery": 5, "vintage-chip": 1 },
+      "effect": { "kind": "all", "multiplier": 1.1 }
+    },
+    {
+      "id": "ringtone-speaker",
+      "name": "Ringtone speaker",
+      "recipe": { "battery": 6, "screen": 6 },
+      "effect": { "kind": "device", "device": "flip-phone", "multiplier": 1.5 }
+    },
+    {
+      "id": "cooling-pad",
+      "name": "Cooling pad",
+      "recipe": { "chip": 6, "screw": 10 },
+      "effect": { "kind": "device", "device": "laptop", "multiplier": 1.5 }
+    },
+    {
+      "id": "homemade-robot",
+      "name": "Homemade robot",
+      "recipe": { "screw": 12, "battery": 6, "chip": 4, "vintage-chip": 2 },
+      "effect": { "kind": "auto-tap" }
+    },
+    {
+      "id": "arcade-stick",
+      "name": "Arcade stick",
+      "recipe": { "chip": 8, "screen": 10 },
+      "effect": { "kind": "device", "device": "game-console", "multiplier": 1.5 }
+    },
+    {
+      "id": "rgb-light-strip",
+      "name": "RGB light strip",
+      "recipe": { "chip": 12, "battery": 10 },
+      "effect": { "kind": "device", "device": "desktop-pc", "multiplier": 1.5 }
+    }
+  ],
   "prestige": {
     "name": "Sell to a chain",
     "currency": "reputation",
@@ -94,6 +175,7 @@
     "firstUpgradeSeconds": 30,
     "firstTechnicianMinutes": 3,
     "storefrontMinutes": [30, 45],
+    "mallKioskMinutes": [90, 150],
     "firstPrestigeDays": [2, 3],
     "laterRunSpeedup": 0.5
   }
