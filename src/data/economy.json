@@ -1,0 +1,89 @@
+{
+  "_comment": "Single source of truth for balance. Mirrors the 'Repair Shop Tycoon economy model' sheet. Times in seconds, money in coins.",
+  "version": 1,
+  "global": {
+    "costGrowthPerPurchase": 1.15,
+    "milestoneThresholds": [10, 25, 50, 100],
+    "milestoneSpeedMultiplier": 2,
+    "manualTapBoostMultiplier": 2,
+    "offlineCapHours": 8,
+    "offlineCapHoursMax": 24,
+    "offlineEfficiency": 1.0
+  },
+  "devices": [
+    {
+      "id": "smartphone",
+      "name": "Smartphone",
+      "unlockCost": 0,
+      "payout": 5,
+      "repairTimeSeconds": 3,
+      "technicianBaseCost": 15,
+      "location": "kitchen-table",
+      "repairSteps": ["unscrew", "lift-screen", "place-screen", "power-on"]
+    },
+    {
+      "id": "tablet",
+      "name": "Tablet",
+      "unlockCost": 3000,
+      "payout": 40,
+      "repairTimeSeconds": 4.5,
+      "technicianBaseCost": 300,
+      "location": "kitchen-table",
+      "repairSteps": ["unscrew", "open-back", "swap-battery", "close-back", "power-on"]
+    },
+    {
+      "id": "flip-phone",
+      "name": "Flip phone",
+      "unlockCost": 50000,
+      "payout": 350,
+      "repairTimeSeconds": 6.75,
+      "technicianBaseCost": 6000,
+      "location": "kitchen-table",
+      "repairSteps": ["unscrew", "open-shell", "replace-keypad", "close-shell", "power-on"]
+    },
+    {
+      "id": "laptop",
+      "name": "Laptop",
+      "unlockCost": 750000,
+      "payout": 3000,
+      "repairTimeSeconds": 10,
+      "technicianBaseCost": 120000,
+      "location": "storefront",
+      "repairSteps": ["unscrew", "remove-bottom", "clean-fan", "apply-thermal-paste", "close", "power-on"]
+    },
+    {
+      "id": "game-console",
+      "name": "Game console",
+      "unlockCost": 7500000,
+      "payout": 25000,
+      "repairTimeSeconds": 15,
+      "technicianBaseCost": 2500000,
+      "location": "storefront",
+      "repairSteps": ["unscrew", "open-controller", "replace-joystick", "clean-fan", "close", "power-on"]
+    }
+  ],
+  "locations": [
+    { "id": "kitchen-table", "name": "Kitchen table", "unlockCost": 0, "benches": 1 },
+    { "id": "storefront", "name": "Storefront", "unlockCost": 500000, "benches": 3 },
+    { "id": "mall-kiosk", "name": "Mall kiosk", "unlockCost": 25000000, "benches": 2, "_note": "v1 stretch; second location that earns on its own" }
+  ],
+  "managers": {
+    "_note": "A manager keeps a location earning while the game is closed. Costs are placeholders to tune.",
+    "costPerLocation": { "kitchen-table": 1000, "storefront": 1000000, "mall-kiosk": 50000000 }
+  },
+  "prestige": {
+    "name": "Sell to a chain",
+    "currency": "reputation",
+    "divisor": 1000000,
+    "formula": "floor(sqrt(lifetimeEarnings / divisor))",
+    "incomeBonusPerPoint": 0.02,
+    "minimumReputationToOffer": 1
+  },
+  "pacingTargets": {
+    "firstUpgradeSeconds": 30,
+    "firstTechnicianMinutes": 3,
+    "storefrontMinutes": [30, 45],
+    "firstPrestigeDays": [2, 3],
+    "laterRunSpeedup": 0.5
+  }
+}

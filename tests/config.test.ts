@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import raw from '../src/data/economy.json';
+import { EconomyConfigError, economy, getDevice, getLocation, parseEconomy } from '../src/core/config';
+
+/** Deep copy of the real JSON so each test can break one thing. */
+function fresh(): any {
+  return structuredClone(raw);
+}
+
+describe('economy.json loader', () => {
+  it('loads the real economy.json', () => {
+    expect(economy.version).toBe(1);
+    expect(economy.devices.map((d) => d.id)).toEqual([
+      'smartphone',
+      'tablet',
+      'flip-phone',
+      'laptop',
+      'game-console',
+    ]);
+    expect(economy.locations.map((l) => l.id)).toEqual(['kitchen-table', 'storefront', 'mall-kiosk']);
+    expect(economy.global.costGrowthPerPurchase).toBe(1.15);
+    expect(economy.pacingTargets.storefrontMinutes).toEqual([30, 45]);
+  });
+
+  it('matches the pacing table income for 10 technicians (sanity check on the data)', () => {
+    const phone = getDevice('smartphone');
+    expect((phone.payout / phone.repairTimeSeconds) * 10).toBeCloseTo(16.7, 1);
+    const console_ = getDevice('game-console');
+    expect((console_.payout / console_.repairTimeSeconds) * 10).toBeCloseTo(16666.7, 1);
+  });
+
+  it('starts the player with a free device at a free location', () => {
+    expect(economy.devices[0]!.unlockCost).toBe(0);
+    expect(getLocation(economy.devices[0]!.location).unlockCost).toBe(0);
+  });
+
+  it('drops underscore comment keys from the typed result', () => {
+    expect(economy).not.toHaveProperty('_comment');
+    expect(economy.managers).not.toHaveProperty('_note');
+  });
+
+  it('throws for unknown ids in lookups', () => {
+    expect(() => getDevice('toaster')).toThrow(/toaster/);
+    expect(() => getLocation('moon-base')).toThrow(/moon-base/);
+  });
+
+  describe('rejects broken data with a clear path', () => {
+    const cases: [string, (j: any) => void, RegExp][] = [
+      ['missing global', (j) => delete j.global, /global must be an object/],
+      ['growth rate of 1 (bulk cost divides by g-1)', (j) => (j.global.costGrowthPerPurchase = 1), /costGrowthPerPurchase must be > 1/],
+      ['negative payout', (j) => (j.devices[0].payout = -5), /devices\[0\]\.payout must be > 0/],
+      ['string cost', (j) => (j.devices[1].unlockCost = '3000'), /devices\[1\]\.unlockCost must be a finite number/],
+      ['zero repair time', (j) => (j.devices[2].repairTimeSeconds = 0), /repairTimeSeconds must be > 0/],
+      ['unknown device location', (j) => (j.devices[0].location = 'garage'), /unknown location "garage"/],
+      ['duplicate device id', (j) => (j.devices[1].id = 'smartphone'), /duplicate id "smartphone"/],
+      ['empty repair steps', (j) => (j.devices[0].repairSteps = []), /repairSteps must not be empty/],
+      ['fractional bench count', (j) => (j.locations[0].benches = 1.5), /benches must be an integer/],
+      ['unsorted milestones', (j) => (j.global.milestoneThresholds = [10, 50, 25]), /strictly increasing/],
+      ['offline efficiency above 1', (j) => (j.global.offlineEfficiency = 1.5), /offlineEfficiency must be <= 1/],
+      ['offline max below base cap', (j) => (j.global.offlineCapHoursMax = 4), /offlineCapHoursMax must be >= 8/],
+      ['missing manager cost', (j) => delete j.managers.costPerLocation.storefront, /costPerLocation\.storefront/],
+      ['manager for unknown location', (j) => (j.managers.costPerLocation.moon = 1), /unknown location "moon"/],
+      ['bad pacing range', (j) => (j.pacingTargets.storefrontMinutes = [45, 30]), /storefrontMinutes\[1\] must be >= 45/],
+    ];
+
+    it('non-object root', () => {
+      expect(() => parseEconomy('nope')).toThrow(/\(root\) must be an object/);
+    });
+
+    it.each(cases)('%s', (_name, mutate, message) => {
+      const j = fresh();
+      mutate(j);
+      expect(() => parseEconomy(j)).toThrow(EconomyConfigError);
+      expect(() => parseEconomy(j)).toThrow(message);
+    });
+  });
+});

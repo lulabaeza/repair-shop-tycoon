@@ -1,0 +1,271 @@
+/**
+ * Typed loader for src/data/economy.json — the single source of truth for balance numbers.
+ * Pure TypeScript: no DOM or Pixi imports, so the simulation and tests can use it.
+ */
+import rawEconomy from '../data/economy.json';
+
+export interface GlobalConfig {
+  costGrowthPerPurchase: number;
+  milestoneThresholds: number[];
+  milestoneSpeedMultiplier: number;
+  manualTapBoostMultiplier: number;
+  offlineCapHours: number;
+  offlineCapHoursMax: number;
+  offlineEfficiency: number;
+}
+
+export interface DeviceConfig {
+  id: string;
+  name: string;
+  unlockCost: number;
+  payout: number;
+  repairTimeSeconds: number;
+  technicianBaseCost: number;
+  location: string;
+  repairSteps: string[];
+}
+
+export interface LocationConfig {
+  id: string;
+  name: string;
+  unlockCost: number;
+  benches: number;
+}
+
+export interface ManagersConfig {
+  costPerLocation: Record<string, number>;
+}
+
+export interface PrestigeConfig {
+  name: string;
+  currency: string;
+  divisor: number;
+  formula: string;
+  incomeBonusPerPoint: number;
+  minimumReputationToOffer: number;
+}
+
+export interface PacingTargets {
+  firstUpgradeSeconds: number;
+  firstTechnicianMinutes: number;
+  storefrontMinutes: [number, number];
+  firstPrestigeDays: [number, number];
+  laterRunSpeedup: number;
+}
+
+export interface EconomyConfig {
+  version: number;
+  global: GlobalConfig;
+  devices: DeviceConfig[];
+  locations: LocationConfig[];
+  managers: ManagersConfig;
+  prestige: PrestigeConfig;
+  pacingTargets: PacingTargets;
+}
+
+export class EconomyConfigError extends Error {
+  constructor(message: string) {
+    super(`economy.json: ${message}`);
+    this.name = 'EconomyConfigError';
+  }
+}
+
+// ---------- small validation helpers ----------
+
+type Obj = Record<string, unknown>;
+
+function fail(path: string, msg: string): never {
+  throw new EconomyConfigError(`${path} ${msg}`);
+}
+
+function obj(v: unknown, path: string): Obj {
+  if (typeof v !== 'object' || v === null || Array.isArray(v)) fail(path, 'must be an object');
+  return v as Obj;
+}
+
+function arr(v: unknown, path: string): unknown[] {
+  if (!Array.isArray(v)) fail(path, 'must be an array');
+  return v;
+}
+
+function str(o: Obj, key: string, path: string): string {
+  const v = o[key];
+  if (typeof v !== 'string' || v.length === 0) fail(`${path}.${key}`, 'must be a non-empty string');
+  return v;
+}
+
+interface NumRule {
+  min?: number;
+  /** Strictly greater than this value. */
+  gt?: number;
+  max?: number;
+  integer?: boolean;
+}
+
+function num(o: Obj, key: string, path: string, rule: NumRule = {}): number {
+  return checkNum(o[key], `${path}.${key}`, rule);
+}
+
+function checkNum(v: unknown, path: string, rule: NumRule): number {
+  if (typeof v !== 'number' || !Number.isFinite(v)) fail(path, 'must be a finite number');
+  if (rule.min !== undefined && v < rule.min) fail(path, `must be >= ${rule.min} (got ${v})`);
+  if (rule.gt !== undefined && v <= rule.gt) fail(path, `must be > ${rule.gt} (got ${v})`);
+  if (rule.max !== undefined && v > rule.max) fail(path, `must be <= ${rule.max} (got ${v})`);
+  if (rule.integer && !Number.isInteger(v)) fail(path, `must be an integer (got ${v})`);
+  return v;
+}
+
+function numRange(o: Obj, key: string, path: string): [number, number] {
+  const a = arr(o[key], `${path}.${key}`);
+  if (a.length !== 2) fail(`${path}.${key}`, 'must be [min, max]');
+  const lo = checkNum(a[0], `${path}.${key}[0]`, { min: 0 });
+  const hi = checkNum(a[1], `${path}.${key}[1]`, { min: lo });
+  return [lo, hi];
+}
+
+function uniqueIds(items: { id: string }[], path: string): void {
+  const seen = new Set<string>();
+  for (const { id } of items) {
+    if (seen.has(id)) fail(path, `has duplicate id "${id}"`);
+    seen.add(id);
+  }
+}
+
+// ---------- section parsers ----------
+
+function parseGlobal(v: unknown): GlobalConfig {
+  const p = 'global';
+  const o = obj(v, p);
+  const thresholds = arr(o['milestoneThresholds'], `${p}.milestoneThresholds`).map((t, i) =>
+    checkNum(t, `${p}.milestoneThresholds[${i}]`, { gt: 0, integer: true }),
+  );
+  if (thresholds.length === 0) fail(`${p}.milestoneThresholds`, 'must not be empty');
+  for (let i = 1; i < thresholds.length; i++) {
+    if (thresholds[i]! <= thresholds[i - 1]!) fail(`${p}.milestoneThresholds`, 'must be strictly increasing');
+  }
+  const offlineCapHours = num(o, 'offlineCapHours', p, { gt: 0 });
+  return {
+    // Must be > 1: bulk cost divides by (g - 1).
+    costGrowthPerPurchase: num(o, 'costGrowthPerPurchase', p, { gt: 1 }),
+    milestoneThresholds: thresholds,
+    milestoneSpeedMultiplier: num(o, 'milestoneSpeedMultiplier', p, { min: 1 }),
+    manualTapBoostMultiplier: num(o, 'manualTapBoostMultiplier', p, { min: 1 }),
+    offlineCapHours,
+    offlineCapHoursMax: num(o, 'offlineCapHoursMax', p, { min: offlineCapHours }),
+    offlineEfficiency: num(o, 'offlineEfficiency', p, { min: 0, max: 1 }),
+  };
+}
+
+function parseLocation(v: unknown, i: number): LocationConfig {
+  const p = `locations[${i}]`;
+  const o = obj(v, p);
+  return {
+    id: str(o, 'id', p),
+    name: str(o, 'name', p),
+    unlockCost: num(o, 'unlockCost', p, { min: 0 }),
+    benches: num(o, 'benches', p, { min: 1, integer: true }),
+  };
+}
+
+function parseDevice(v: unknown, i: number, locationIds: Set<string>): DeviceConfig {
+  const p = `devices[${i}]`;
+  const o = obj(v, p);
+  const location = str(o, 'location', p);
+  if (!locationIds.has(location)) fail(`${p}.location`, `refers to unknown location "${location}"`);
+  const steps = arr(o['repairSteps'], `${p}.repairSteps`).map((s, j) => {
+    if (typeof s !== 'string' || s.length === 0) fail(`${p}.repairSteps[${j}]`, 'must be a non-empty string');
+    return s;
+  });
+  if (steps.length === 0) fail(`${p}.repairSteps`, 'must not be empty');
+  return {
+    id: str(o, 'id', p),
+    name: str(o, 'name', p),
+    unlockCost: num(o, 'unlockCost', p, { min: 0 }),
+    payout: num(o, 'payout', p, { gt: 0 }),
+    repairTimeSeconds: num(o, 'repairTimeSeconds', p, { gt: 0 }),
+    technicianBaseCost: num(o, 'technicianBaseCost', p, { gt: 0 }),
+    location,
+    repairSteps: steps,
+  };
+}
+
+function parseManagers(v: unknown, locationIds: Set<string>): ManagersConfig {
+  const p = 'managers';
+  const o = obj(v, p);
+  const costs = obj(o['costPerLocation'], `${p}.costPerLocation`);
+  const costPerLocation: Record<string, number> = {};
+  for (const id of locationIds) {
+    costPerLocation[id] = num(costs, id, `${p}.costPerLocation`, { min: 0 });
+  }
+  for (const key of Object.keys(costs)) {
+    if (!locationIds.has(key)) fail(`${p}.costPerLocation`, `refers to unknown location "${key}"`);
+  }
+  return { costPerLocation };
+}
+
+function parsePrestige(v: unknown): PrestigeConfig {
+  const p = 'prestige';
+  const o = obj(v, p);
+  return {
+    name: str(o, 'name', p),
+    currency: str(o, 'currency', p),
+    divisor: num(o, 'divisor', p, { gt: 0 }),
+    formula: str(o, 'formula', p),
+    incomeBonusPerPoint: num(o, 'incomeBonusPerPoint', p, { min: 0 }),
+    minimumReputationToOffer: num(o, 'minimumReputationToOffer', p, { min: 0, integer: true }),
+  };
+}
+
+function parsePacing(v: unknown): PacingTargets {
+  const p = 'pacingTargets';
+  const o = obj(v, p);
+  return {
+    firstUpgradeSeconds: num(o, 'firstUpgradeSeconds', p, { gt: 0 }),
+    firstTechnicianMinutes: num(o, 'firstTechnicianMinutes', p, { gt: 0 }),
+    storefrontMinutes: numRange(o, 'storefrontMinutes', p),
+    firstPrestigeDays: numRange(o, 'firstPrestigeDays', p),
+    laterRunSpeedup: num(o, 'laterRunSpeedup', p, { gt: 0, max: 1 }),
+  };
+}
+
+/**
+ * Validate raw JSON and return a typed config. Throws EconomyConfigError with the
+ * offending path on any problem. Unknown keys (e.g. "_comment", "_note") are ignored.
+ */
+export function parseEconomy(raw: unknown): EconomyConfig {
+  const root = obj(raw, '(root)');
+
+  const locations = arr(root['locations'], 'locations').map(parseLocation);
+  if (locations.length === 0) fail('locations', 'must not be empty');
+  uniqueIds(locations, 'locations');
+  const locationIds = new Set(locations.map((l) => l.id));
+
+  const devices = arr(root['devices'], 'devices').map((d, i) => parseDevice(d, i, locationIds));
+  if (devices.length === 0) fail('devices', 'must not be empty');
+  uniqueIds(devices, 'devices');
+
+  return {
+    version: num(root, 'version', '(root)', { min: 1, integer: true }),
+    global: parseGlobal(root['global']),
+    devices,
+    locations,
+    managers: parseManagers(root['managers'], locationIds),
+    prestige: parsePrestige(root['prestige']),
+    pacingTargets: parsePacing(root['pacingTargets']),
+  };
+}
+
+/** The validated game economy. Throws at import time if economy.json is broken. */
+export const economy: EconomyConfig = parseEconomy(rawEconomy);
+
+export function getDevice(id: string, config: EconomyConfig = economy): DeviceConfig {
+  const d = config.devices.find((x) => x.id === id);
+  if (!d) throw new Error(`Unknown device "${id}"`);
+  return d;
+}
+
+export function getLocation(id: string, config: EconomyConfig = economy): LocationConfig {
+  const l = config.locations.find((x) => x.id === id);
+  if (!l) throw new Error(`Unknown location "${id}"`);
+  return l;
+}

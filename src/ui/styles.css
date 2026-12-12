@@ -1,0 +1,140 @@
+:root {
+  --wall: #f6e9dc;
+  --floor: #e8cdb5;
+  --wood: #b98f6e;
+  --wood-dark: #9a7b63;
+  --coin: #f2c14e;
+  --coin-text: #8a6414;
+  --text: #4a3b30;
+  --panel: #fff8f0;
+  --radius: 16px;
+  --scene-share: 55%;
+  font-family: 'Nunito', system-ui, sans-serif;
+  color: var(--text);
+  -webkit-tap-highlight-color: transparent;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--wood-dark);
+  overscroll-behavior: none;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* Portrait phone column; on wide screens it stays phone-width and centred. */
+#app {
+  position: relative;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 480px;
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  background: var(--wall);
+  overflow: hidden;
+  /* Notch area sits above the scene, so the canvas can use the scene's full client size. */
+  padding-top: env(safe-area-inset-top);
+}
+
+#scene {
+  flex: 0 0 var(--scene-share);
+  min-height: 0;
+  background: var(--floor);
+  position: relative;
+}
+
+#scene canvas {
+  display: block;
+}
+
+#panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  background: var(--wall);
+  padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  border-radius: var(--radius) var(--radius) 0 0;
+  margin-top: -12px;
+  position: relative;
+  box-shadow: 0 -4px 0 rgba(74, 59, 48, 0.06);
+}
+
+.card {
+  background: var(--panel);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  min-height: 44px;
+  box-shadow: 0 3px 0 rgba(74, 59, 48, 0.08);
+}
+
+.hud {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-weight: 800;
+}
+
+.coin {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--coin);
+  box-shadow: inset 0 -3px 0 rgba(138, 100, 20, 0.25);
+}
+
+.coins-value {
+  font-size: 28px;
+  color: var(--coin-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.coins-label {
+  font-size: 16px;
+  opacity: 0.7;
+}
+
+.goal {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.goal-label {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.goal-text {
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.hint {
+  margin: 4px 4px 0;
+  font-size: 14px;
+  opacity: 0.75;
+  text-align: center;
+}
+
+.fatal {
+  margin: 24px;
+  padding: 16px;
+  background: var(--panel);
+  border-radius: var(--radius);
+  font-family: ui-monospace, monospace;
+  white-space: pre-wrap;
+}
