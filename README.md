@@ -1,39 +1,39 @@
-# Repair Shop Tycoon — Claude Code starter kit
+# Repair Shop Tycoon
 
-A relaxing idle game about growing a kitchen-table phone repair stall into a chain of repair shops. Web app (Vite + TypeScript + PixiJS), played as a PWA.
+A cozy idle game: grow a kitchen-table phone repair stall into a chain of repair shops.
 
-## What's in here
+**Play:** https://lulabaeza.github.io/repair-shop-tycoon/
+
+Best on a phone held upright. To install it: on Android, open the link in Chrome and choose
+"Add to Home screen" / "Install app"; on iPhone, open it in Safari, tap Share, then
+"Add to Home Screen". After the first visit it plays offline. Your shop is saved on your
+device only; Settings has a save code to move it to another phone.
+
+## Development
+
+Vite + TypeScript + PixiJS, tests with Vitest and Playwright.
+
+| Command | What it does |
+| --- | --- |
+| `npm run dev` | Dev server (add `-- --host` to open it on your phone) |
+| `npm test` | Unit tests (game logic in `src/core/`) |
+| `npm run e2e` | Browser tests at phone size, including the offline app |
+| `npm run build` | Production build in `dist/` |
+| `npm run simulate -- --goal` | Balance simulation against the pacing targets (`--prestige` for runs after selling) |
+| `npm run icons` | Redraw the app icons in `public/` |
+
+Every push to `master` runs the unit tests, builds, and publishes to GitHub Pages
+(`.github/workflows/deploy.yml`).
+
+## Docs
 
 | File | What it is |
 | --- | --- |
-| `CLAUDE.md` | Instructions Claude Code reads automatically: pillars, stack, architecture rules |
-| `docs/design.md` | Full game design document |
-| `docs/economy.md` | Formulas, offline earnings, prestige, pacing, balance check |
-| `docs/art-style.md` | Flat pastel style rules and palette |
-| `docs/roadmap.md` | Milestones M1 to M9 with acceptance criteria |
-| `docs/decisions.md` | Log for design decisions made while building |
+| `CLAUDE.md` | Pillars, stack and architecture rules |
+| `docs/design.md` | Game design |
+| `docs/economy.md` | Formulas, prestige, achievements, pacing and how balance is checked |
+| `docs/art-style.md` | Palette and visual rules |
+| `docs/roadmap.md` | Milestones M1 to M9 |
+| `docs/decisions.md` | Design decisions made while building |
+| `docs/build-notes.md` | Working notes: checks to run, status |
 | `src/data/economy.json` | Every balance number in the game |
-
-## How to start
-
-1. Unzip this folder, `cd` into it, run `git init`.
-2. Start Claude Code in the folder: `claude`
-3. Paste this as the first prompt:
-
-```
-Read CLAUDE.md and everything in docs/. Then build milestone M1 from docs/roadmap.md.
-Before writing code, give me a short plan for M1 and wait for my OK.
-When M1's acceptance criteria pass, stop and tell me how to run it.
-```
-
-4. After each milestone, test it yourself (ideally on your phone via `npm run dev -- --host`), then ask for the next one:
-
-```
-M1 looks good. Build M2 from docs/roadmap.md. Same approach: plan first, then build, then stop.
-```
-
-## Tips
-
-- Go milestone by milestone. M3 (the manual repair) is the one to get right; spend time there until it feels good.
-- When you tweak balance, edit `src/data/economy.json` and run the simulation from M2.
-- If Claude Code makes a design call that isn't in the docs, it logs it in `docs/decisions.md`. Review that file now and then.
