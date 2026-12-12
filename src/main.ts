@@ -2,6 +2,10 @@ import '@fontsource/nunito/600.css';
 import '@fontsource/nunito/700.css';
 import '@fontsource/nunito/800.css';
 import './ui/styles.css';
+import { installErrorLog } from './platform/errorLog';
+
+// First, so errors while starting up can go in a bug report too.
+installErrorLog();
 
 import { Application } from 'pixi.js';
 import { SoundManager } from './audio/sound';

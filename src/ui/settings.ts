@@ -7,7 +7,9 @@ import pkg from '../../package.json';
 import type { Music } from '../audio/music';
 import type { SoundManager } from '../audio/sound';
 import { formatNumber, getNumberStyle, setNumberStyle, type NumberStyle } from '../core/format';
+import { recentErrors } from '../platform/errorLog';
 import { writeMusicOn, writeNumberStyle } from '../platform/preferences';
+import { openBugReport } from './bugReport';
 import { importCode, SaveError } from '../core/save';
 import type { Persistence } from '../platform/persistence';
 import { button, el, openModal } from './modal';
@@ -149,6 +151,15 @@ export function openSettings(deps: SettingsDeps): void {
     confirmImport(deps, code, msg);
   });
   c.append(input, loadBtn, msg);
+
+  // Report a bug.
+  c.append(el('h3', 'settings-heading', 'Found a bug?'));
+  c.append(
+    button('modal-btn', 'Report a bug', () => {
+      deps.sound.play('click');
+      openBugReport({ app: deps.app, sound: deps.sound, saveCode: () => deps.persistence.exportCode(), errors: recentErrors });
+    }),
+  );
 
   c.append(el('p', 'version', `Repair Shop Tycoon ${pkg.version}`));
 }

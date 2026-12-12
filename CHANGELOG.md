@@ -91,3 +91,4 @@
 - Achievements: 13 in `economy.json` (hand repairs, technicians, locations, all devices, gadgets, sales, total earnings), each a small permanent income bonus; `src/core/achievements.ts`; save v6 adds `achievements` and `handRepairs`. Kept when selling. Announced with a chime and a toast; listed with progress in the achievements sheet.
 - Toasts now queue instead of overlapping.
 - Tests: achievements, the lo-fi loop, scientific numbers, config checks; e2e for settings, the first achievement, and a new "installed-app" project that builds the game and checks the manifest, the service worker and playing offline.
+- Settings has "Report a bug": the player's description, recent errors (kept in memory by `src/platform/errorLog.ts`) and optionally the save code, shared via the share sheet or copied.

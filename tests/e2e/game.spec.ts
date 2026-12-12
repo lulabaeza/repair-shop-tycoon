@@ -4,7 +4,7 @@
  */
 import { economy } from '../../src/core/config';
 import { earningsForReputation } from '../../src/core/prestige';
-import { SAVE_KEY } from '../../src/core/save';
+import { importCode, SAVE_KEY } from '../../src/core/save';
 import {
   expect,
   finishHandRepair,
@@ -183,4 +183,38 @@ test('the first hand repair earns "First fix", announced after the close-up', as
   await page.waitForFunction(() => !(window as any).__closeup.isOpen, undefined, { timeout: 10_000 });
   await expect(page.locator('.toast')).toContainText('First fix!');
   expect(await page.evaluate(() => (window as any).__game.state.achievements['first-fix'])).toBe(true);
+});
+
+test('report a bug: the player’s words, errors and save code go to the share sheet', async ({ page }) => {
+  // Stand in for the phone's share sheet: remember what would be shared.
+  await page.addInitScript(() => {
+    (window as any).__shared = null;
+    (navigator as any).share = (data: unknown) => {
+      (window as any).__shared = data;
+      return Promise.resolve();
+    };
+  });
+  await seedSave(page, kitchenShop());
+  await openGame(page);
+  await page.locator('.settings-btn').click();
+  await page.getByRole('button', { name: 'Report a bug' }).click();
+  const sheet = page.locator('.modal-card.bug-report');
+  await expect(sheet).toContainText('No errors were logged this session.');
+  await sheet.getByRole('textbox', { name: 'What happened' }).fill('The flip phone customer looks sad.');
+  await sheet.getByRole('button', { name: 'Send…' }).click();
+  await expect(sheet).toContainText('Sent. Thank you!');
+
+  const shared = await page.evaluate(() => (window as any).__shared);
+  expect(shared.title).toBe('Repair Shop Tycoon bug report');
+  expect(shared.text).toContain('The flip phone customer looks sad.');
+  expect(shared.text).toContain('Recent errors: none');
+  const code = shared.text.split('Save code:\n')[1];
+  expect(code).toMatch(/^RST1:/);
+  // The code really is this shop.
+  expect(importCode(code).state.devices['smartphone']!.technicians).toBe(30);
+
+  // Without the save code.
+  await sheet.getByRole('checkbox').uncheck();
+  await sheet.getByRole('button', { name: 'Send…' }).click();
+  await expect.poll(() => page.evaluate(() => (window as any).__shared.text.includes('Save code'))).toBe(false);
 });
