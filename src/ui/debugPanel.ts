@@ -4,12 +4,13 @@
  */
 import type { SoundManager } from '../audio/sound';
 import type { Game } from '../core/game';
+import type { Persistence } from '../platform/persistence';
 
 export function isDebugEnabled(): boolean {
   return new URLSearchParams(location.search).has('debug');
 }
 
-export function mountDebugPanel(sound: SoundManager, game: Game): void {
+export function mountDebugPanel(sound: SoundManager, game: Game, persistence: Persistence): void {
   const panel = document.createElement('div');
   panel.style.cssText = [
     'position:fixed',
@@ -59,6 +60,23 @@ export function mountDebugPanel(sound: SoundManager, game: Game): void {
     time.appendChild(b);
   }
   panel.appendChild(time);
+
+  // Pretend the game was closed for a while: writes an older save time and reloads.
+  const away = document.createElement('div');
+  away.style.cssText = 'display:flex;gap:8px;margin-bottom:6px';
+  for (const [label, seconds] of [
+    ['Away 10 min', 600],
+    ['Away 1 h', 3600],
+    ['Away 9 h', 9 * 3600],
+  ] as const) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.style.cssText = 'min-height:44px;flex:1;border:0;border-radius:8px;font:inherit;font-weight:700';
+    b.addEventListener('click', () => persistence.debugAwayAndReload(seconds));
+    away.appendChild(b);
+  }
+  panel.appendChild(away);
 
   const out = document.createElement('pre');
   out.style.cssText = 'margin:0;white-space:pre-wrap';

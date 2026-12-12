@@ -7,6 +7,7 @@ import {
   canUnlockDevice,
   deviceUnlockCost,
   locationUnlockCost,
+  managerCost,
   manualRepairPayout,
   maxAffordableTechnicians,
   technicianCost,
@@ -59,6 +60,15 @@ export function unlockLocation(state: GameState, locationId: string, config: Eco
   if (cost > state.coins) return state;
   const next = spend(state, cost);
   return { ...next, locations: { ...next.locations, [locationId]: { ...ls, unlocked: true } } };
+}
+
+/** Hire the manager of an open location (once). Managed locations keep earning while the game is closed. */
+export function hireManager(state: GameState, locationId: string, config: EconomyConfig = economy): GameState {
+  if (!getLocationState(state, locationId).unlocked || state.managers[locationId]) return state;
+  const cost = managerCost(locationId, config);
+  if (cost > state.coins) return state;
+  const next = spend(state, cost);
+  return { ...next, managers: { ...next.managers, [locationId]: true } };
 }
 
 /** The player finished a hand repair of this device: pay out. Does nothing for a locked device. */

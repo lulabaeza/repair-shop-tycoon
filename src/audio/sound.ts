@@ -24,12 +24,23 @@ const MASTER_VOLUME = 0.6;
 /** Minimum milliseconds between coin pings so a burst of coins stays gentle. */
 const COIN_MIN_GAP_MS = 45;
 
+/** The sound setting is a device preference, kept outside the game save. */
+const MUTED_KEY = 'repair-shop-tycoon.muted';
+
+function readMutedPreference(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(MUTED_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export class SoundManager {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private lastCoinAt = 0;
-  private _muted = false;
+  private _muted = readMutedPreference();
 
   get muted(): boolean {
     return this._muted;
@@ -37,6 +48,11 @@ export class SoundManager {
 
   setMuted(muted: boolean): void {
     this._muted = muted;
+    try {
+      localStorage.setItem(MUTED_KEY, muted ? '1' : '0');
+    } catch {
+      // Storage blocked: the setting just lasts for this visit.
+    }
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME, this.ctx.currentTime, 0.02);
   }
 

@@ -10,6 +10,7 @@ import { economy } from '../core/config';
 import {
   canUnlockDevice,
   deviceIncomePerSecond,
+  managerCost,
   maxAffordableTechnicians,
   milestoneMultiplier,
   nextMilestone,
@@ -45,6 +46,14 @@ interface DeviceRow {
   buttonCost: HTMLElement;
 }
 
+interface ManagerRow {
+  id: string;
+  root: HTMLElement;
+  button: HTMLButtonElement;
+  buttonTop: HTMLElement;
+  buttonCost: HTMLElement;
+}
+
 interface ToolRow {
   id: string;
   root: HTMLElement;
@@ -61,6 +70,7 @@ export class UpgradePanel {
   private readonly amountButtons: HTMLButtonElement[] = [];
   private readonly deviceRows: DeviceRow[] = [];
   private readonly toolRows: ToolRow[] = [];
+  private readonly managerRows: ManagerRow[] = [];
   private readonly storeRow: HTMLElement;
   private readonly storeButton: HTMLButtonElement;
 
@@ -136,6 +146,17 @@ export class UpgradePanel {
     this.storeRow = storeRow ?? h('div', 'row');
     this.storeButton = storeButton ?? h('button', 'buy-btn');
 
+    // Managers: only for locations that have devices in this version.
+    const managersHead = h('div', 'section-head');
+    managersHead.append(h('h2', 'section-title', 'Managers'), h('span', 'section-note', 'Earn while you’re away'));
+    panel.append(managersHead);
+    const managers = h('div', 'rows');
+    for (const l of economy.locations) {
+      if (!economy.devices.some((d) => d.location === l.id)) continue;
+      managers.append(this.makeManagerRow(l.id).root);
+    }
+    panel.append(managers);
+
     // Tools.
     const toolsHead = h('div', 'section-head');
     toolsHead.append(h('h2', 'section-title', 'Tools'), h('span', 'section-note', 'Faster repairs everywhere'));
@@ -188,6 +209,34 @@ export class UpgradePanel {
       buttonCost: button.querySelector('.buy-cost')!,
     };
     this.deviceRows.push(row);
+    return row;
+  }
+
+  private makeManagerRow(id: string): ManagerRow {
+    const l = economy.locations.find((x) => x.id === id)!;
+    const root = h('div', 'row');
+    const icon = h('span', 'row-icon manager-icon');
+    icon.setAttribute('aria-hidden', 'true');
+    const body = h('div', 'row-body');
+    body.append(
+      h('span', 'row-name', `${l.name} manager`),
+      h('span', 'row-meta', `Keeps the ${l.name.toLowerCase()} earning while the game is closed.`),
+    );
+    const cost = managerCost(id);
+    const button = this.makeButton('Hire', formatNumber(cost));
+    button.addEventListener('click', () => {
+      if (this.game.state.managers[id]) return;
+      this.buy(cost, () => this.game.hireManager(id), 'unlock', `Your ${l.name.toLowerCase()} manager is on duty.`);
+    });
+    root.append(icon, body, button);
+    const row: ManagerRow = {
+      id,
+      root,
+      button,
+      buttonTop: button.querySelector('.buy-top')!,
+      buttonCost: button.querySelector('.buy-cost')!,
+    };
+    this.managerRows.push(row);
     return row;
   }
 
@@ -328,6 +377,29 @@ export class UpgradePanel {
       this.set(`${k}:top`, (v) => (row.buttonTop.textContent = v), n === 1 ? 'Hire' : `Hire ×${n}`);
       this.setCost(`${k}:cost`, row.buttonCost, formatNumber(cost), true);
       this.setAffordable(k, row.button, coins >= cost);
+    }
+
+    // Managers.
+    for (const row of this.managerRows) {
+      const k = `mgr:${row.id}`;
+      const hired = state.managers[row.id] === true;
+      const open = state.locations[row.id]?.unlocked === true;
+      this.set(`${k}:owned`, (v) => row.root.classList.toggle('owned', v === '1'), hired ? '1' : '0');
+      this.set(`${k}:locked`, (v) => row.root.classList.toggle('locked', v === '1'), open ? '0' : '1');
+      if (hired) {
+        this.set(`${k}:top`, (v) => (row.buttonTop.textContent = v), 'On duty');
+        this.setCost(`${k}:cost`, row.buttonCost, '✓', false);
+        this.setAffordable(k, row.button, false, true);
+      } else if (!open) {
+        this.set(`${k}:top`, (v) => (row.buttonTop.textContent = v), 'Open it');
+        this.setCost(`${k}:cost`, row.buttonCost, 'first', false);
+        this.setAffordable(k, row.button, false, true);
+      } else {
+        const cost = managerCost(row.id);
+        this.set(`${k}:top`, (v) => (row.buttonTop.textContent = v), 'Hire');
+        this.setCost(`${k}:cost`, row.buttonCost, formatNumber(cost), true);
+        this.setAffordable(k, row.button, coins >= cost);
+      }
     }
 
     // Tools.

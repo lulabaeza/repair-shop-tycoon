@@ -11,6 +11,7 @@ import type { Game } from '../core/game';
 import type { CoinSink } from '../render/repairCloseup';
 
 const SPEAKER_ON = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
+const GEAR = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 const SPEAKER_OFF = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
 
 function el<T extends HTMLElement>(root: ParentNode, selector: string): T {
@@ -33,6 +34,7 @@ export class Hud implements CoinSink {
     hud: HTMLElement,
     private readonly game: Game,
     private readonly sound: SoundManager,
+    private readonly onSettings: () => void,
   ) {
     hud.innerHTML = `
       <div class="coin-pill" role="status" aria-label="Coins">
@@ -42,12 +44,16 @@ export class Hud implements CoinSink {
           <span class="rate-value"></span>
         </span>
       </div>
-      <button class="icon-btn" type="button" aria-label="Sound on" aria-pressed="true"></button>
+      <div class="hud-buttons">
+        <button class="icon-btn mute-btn" type="button" aria-label="Sound on" aria-pressed="true"></button>
+        <button class="icon-btn settings-btn" type="button" aria-label="Settings">${GEAR}</button>
+      </div>
     `;
     this.coinPill = el(hud, '.coin-pill');
     this.coinsValue = el(hud, '.coins-value');
     this.coinIcon = el(hud, '.coin');
-    this.muteButton = el<HTMLButtonElement>(hud, '.icon-btn');
+    this.muteButton = el<HTMLButtonElement>(hud, '.mute-btn');
+    el<HTMLButtonElement>(hud, '.settings-btn').addEventListener('click', () => this.onSettings());
     this.rateValue = el(hud, '.rate-value');
 
     this.renderMute();
@@ -57,10 +63,13 @@ export class Hud implements CoinSink {
     });
     this.game.on((e) => {
       if (e.type === 'paid') this.held += e.amount;
+      // Offline earnings wait in the welcome-back modal until collected.
+      if (e.type === 'offline' && e.result.earned > 0) this.held += e.result.earned;
     });
   }
 
-  private renderMute(): void {
+  /** Re-read the sound setting (changed in Settings). */
+  renderMute(): void {
     const on = !this.sound.muted;
     this.muteButton.innerHTML = on ? SPEAKER_ON : SPEAKER_OFF;
     this.muteButton.setAttribute('aria-label', on ? 'Sound on' : 'Sound off');
@@ -100,6 +109,11 @@ export class Hud implements CoinSink {
   releaseShare(coinsLeft: number): void {
     if (coinsLeft <= 1) this.held = 0;
     else this.held -= this.held / coinsLeft;
+  }
+
+  /** Release a specific held amount (e.g. offline coins credited without a modal). */
+  releaseAmount(amount: number): void {
+    this.held = Math.max(0, this.held - amount);
   }
 
   releaseAll(): void {

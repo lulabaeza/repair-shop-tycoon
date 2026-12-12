@@ -99,6 +99,19 @@ export function deviceIncomePerSecond(
   );
 }
 
+/** Passive coins per second from the devices of one location (no boost). */
+export function locationIncomePerSecond(state: GameState, locationId: string, config: EconomyConfig = economy): number {
+  let total = 0;
+  for (const d of config.devices) if (d.location === locationId) total += deviceIncomePerSecond(state, d.id, {}, config);
+  return total;
+}
+
+export function managerCost(locationId: string, config: EconomyConfig = economy): number {
+  const cost = config.managers.costPerLocation[locationId];
+  if (cost === undefined) throw new Error(`No manager cost for location "${locationId}"`);
+  return cost;
+}
+
 /** Total passive coins per second across all devices. `boostedDeviceId` = the bench being tapped, if any. */
 export function totalIncomePerSecond(
   state: GameState,

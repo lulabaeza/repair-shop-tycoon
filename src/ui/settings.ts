@@ -1,0 +1,114 @@
+/**
+ * Settings sheet: sound, and moving your shop with a save code (export / import).
+ * Importing asks first, inside the game (no browser dialogs), because it replaces the shop.
+ */
+import pkg from '../../package.json';
+import type { SoundManager } from '../audio/sound';
+import { importCode, SaveError } from '../core/save';
+import type { Persistence } from '../platform/persistence';
+import { button, el, openModal } from './modal';
+
+export interface SettingsDeps {
+  app: HTMLElement;
+  sound: SoundManager;
+  persistence: Persistence;
+  /** Called after the sound setting changes, so the HUD button can update. */
+  onSoundChanged: () => void;
+}
+
+export function openSettings(deps: SettingsDeps): void {
+  const modal = openModal(deps.app, { label: 'Settings' });
+  const c = modal.card;
+  c.classList.add('settings');
+
+  const head = el('div', 'modal-head');
+  head.append(el('h2', 'modal-title', 'Settings'), button('modal-close', '✕', () => modal.close()));
+  head.querySelector('.modal-close')!.setAttribute('aria-label', 'Close settings');
+  c.append(head);
+
+  // Sound.
+  const soundRow = el('div', 'settings-row');
+  soundRow.append(el('span', 'settings-label', 'Sound'));
+  const soundBtn = button('toggle', '', () => {
+    deps.sound.setMuted(!deps.sound.muted);
+    renderSound();
+    deps.onSoundChanged();
+    deps.sound.play('click');
+  });
+  const renderSound = () => {
+    const on = !deps.sound.muted;
+    soundBtn.textContent = on ? 'On' : 'Off';
+    soundBtn.classList.toggle('on', on);
+    soundBtn.setAttribute('aria-pressed', String(on));
+  };
+  renderSound();
+  soundRow.append(soundBtn);
+  c.append(soundRow);
+
+  // Export.
+  c.append(el('h3', 'settings-heading', 'Move your shop'));
+  c.append(el('p', 'modal-text small', 'Copy this save code and paste it on another phone or browser to continue there. Your game also saves on this device by itself.'));
+  const out = el('textarea', 'code-box');
+  out.readOnly = true;
+  out.rows = 3;
+  out.setAttribute('aria-label', 'Your save code');
+  out.value = deps.persistence.exportCode();
+  const copyBtn = button('modal-btn', 'Copy save code', () => {
+    out.value = deps.persistence.exportCode();
+    const done = () => {
+      copyBtn.textContent = 'Copied!';
+      setTimeout(() => (copyBtn.textContent = 'Copy save code'), 1600);
+    };
+    if (navigator.clipboard?.writeText) {
+      navigator.clipboard.writeText(out.value).then(done, () => selectAll(out));
+    } else selectAll(out);
+  });
+  c.append(out, copyBtn);
+
+  // Import.
+  c.append(el('h3', 'settings-heading', 'Load a save code'));
+  const input = el('textarea', 'code-box');
+  input.rows = 3;
+  input.placeholder = 'Paste a save code (starts with RST1:)';
+  input.setAttribute('aria-label', 'Save code to load');
+  const msg = el('p', 'modal-note');
+  msg.setAttribute('role', 'status');
+  const loadBtn = button('modal-btn', 'Load save code', () => {
+    const code = input.value.trim();
+    if (!code) {
+      msg.textContent = 'Paste a save code first.';
+      return;
+    }
+    confirmImport(deps, code, msg);
+  });
+  c.append(input, loadBtn, msg);
+
+  c.append(el('p', 'version', `Repair Shop Tycoon ${pkg.version}`));
+}
+
+function selectAll(t: HTMLTextAreaElement): void {
+  t.focus();
+  t.select();
+}
+
+function confirmImport(deps: SettingsDeps, code: string, msg: HTMLElement): void {
+  // Check the code before asking, so we never ask about a code that wouldn't work.
+  try {
+    importCode(code);
+  } catch (e) {
+    msg.textContent = e instanceof SaveError ? `That code didn't work: ${e.message}.` : 'That code didn’t work.';
+    deps.sound.play('tock');
+    return;
+  }
+  const modal = openModal(deps.app, { label: 'Replace this shop?' });
+  modal.card.append(
+    el('h2', 'modal-title', 'Replace this shop?'),
+    el('p', 'modal-text', 'The shop on this device will be replaced by the one in the save code. This can’t be undone.'),
+  );
+  const row = el('div', 'modal-actions');
+  row.append(
+    button('modal-btn', 'Keep this shop', () => modal.close()),
+    button('modal-btn primary', 'Replace', () => deps.persistence.importAndReload(code)),
+  );
+  modal.card.append(row);
+}

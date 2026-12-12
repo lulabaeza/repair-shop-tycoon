@@ -37,4 +37,13 @@
 - HUD shows income per second under the coin counter. New sounds: buy, unlock, boost.
 - Core: `buyTool`, `toolMultiplier`, `technicianCycleSeconds`, `nextGoal` (`src/core/goals.ts`), Game hire/unlock/tool/boost wrappers. Tests for all of them (101 total).
 - Debug panel: +1 min / +10 min / +1 h fast-forward. Tween errors can no longer freeze the game loop.
-- Not yet: saving (M5). Reloading the page starts over.
+
+## M5 — Saving and offline earnings (2026-12-12)
+
+- Autosave every 10 s, when the page is hidden, on `pagehide` and after every purchase (`src/platform/persistence.ts`). Versioned save (v2) with migrations from v1; a save that can't be read is kept as a backup and a new shop opens.
+- Managers: one per location (kitchen table 1K, storefront 1M). A managed location keeps earning while the game is closed; manager portraits appear on the shop wall. The next-goal card points at missing managers.
+- Offline earnings (`src/core/offline.ts`): income of managed locations × time away, capped at 8 h, nothing if the clock went backwards. Time in a hidden tab is credited the same way on return.
+- "While you were away" modal: time away, repairs done, coins earned, Collect sends coins to the counter. Without a manager, a friendly tip after longer breaks.
+- Settings sheet (gear button): sound on/off (remembered), copy your save code, load a save code with an in-game "Replace this shop?" confirm.
+- Debug panel: "Away 10 min / 1 h / 9 h" buttons.
+- Tests for save round-trip, v1 migration, broken saves, save codes, offline math and managers (115 total).

@@ -4,7 +4,8 @@
  */
 import { economy, type EconomyConfig } from './config';
 
-export const SAVE_VERSION = 1;
+/** Bump when GameState's shape changes, and add a migration in save.ts. */
+export const SAVE_VERSION = 2;
 
 export interface DeviceState {
   unlocked: boolean;
@@ -28,6 +29,8 @@ export interface GameState {
   locations: Record<string, LocationState>;
   /** Tools owned (bought once). */
   tools: Record<string, boolean>;
+  /** Locations with a manager: they keep earning while the game is closed. */
+  managers: Record<string, boolean>;
 }
 
 export function createInitialState(config: EconomyConfig = economy): GameState {
@@ -37,6 +40,8 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
   for (const l of config.locations) locations[l.id] = { unlocked: l.unlockCost === 0 };
   const tools: Record<string, boolean> = {};
   for (const t of config.tools) tools[t.id] = false;
+  const managers: Record<string, boolean> = {};
+  for (const l of config.locations) managers[l.id] = false;
   return {
     saveVersion: SAVE_VERSION,
     coins: 0,
@@ -46,6 +51,7 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
     devices,
     locations,
     tools,
+    managers,
   };
 }
 

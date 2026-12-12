@@ -21,6 +21,7 @@ import {
   makeFloor,
   makeKitchenTable,
   makeLamp,
+  makeManagerPortrait,
   makeMiniDevice,
   makePlant,
   makeShelf,
@@ -89,6 +90,10 @@ export class ShopScene {
   private readonly stationLayer = new Container();
   private readonly dynamicLayer = new Container();
   private readonly popLayer = new Container();
+  private readonly portraitLayer = new Container();
+  private readonly portraits = new Map<string, Container>();
+  private portraitSize = 40;
+  private portraitY = 0;
   private readonly bench = new Container();
   private geo: Geometry | null = null;
   private stations: Station[] = [];
@@ -106,6 +111,7 @@ export class ShopScene {
   constructor(private readonly deps: ShopDeps) {
     this.root.addChild(
       this.staticLayer,
+      this.portraitLayer,
       this.techLayer,
       this.counterLayer,
       this.stationLayer,
@@ -125,7 +131,8 @@ export class ShopScene {
 
   /** Lay out for a region of w × h pixels (the top part of the screen). */
   layout(w: number, h: number): void {
-    for (const layer of [this.staticLayer, this.techLayer, this.counterLayer, this.stationLayer, this.popLayer]) {
+    this.portraits.clear();
+    for (const layer of [this.staticLayer, this.portraitLayer, this.techLayer, this.counterLayer, this.stationLayer, this.popLayer]) {
       for (const child of layer.removeChildren()) child.destroy({ children: true });
     }
     this.resetDynamic();
@@ -139,6 +146,11 @@ export class ShopScene {
     const shelf = makeShelf(u * 0.2);
     shelf.position.set(w * 0.84, h * 0.255);
     this.staticLayer.addChild(shelf);
+
+    // Manager portraits hang left of the window.
+    this.portraitSize = Math.min(w * 0.11, h * 0.11);
+    this.portraitY = h * 0.22;
+    this.syncPortraits(false);
 
     // Back counter with one station per device.
     const counterTop = Math.round(h * 0.5);
@@ -410,6 +422,24 @@ export class ShopScene {
       });
   }
 
+  // ---------- manager portraits ----------
+
+  private syncPortraits(animate: boolean): void {
+    const managed = economy.locations.filter((l) => this.deps.game.state.managers[l.id]);
+    managed.forEach((l, i) => {
+      if (this.portraits.has(l.id)) return;
+      const s = this.portraitSize;
+      const p = makeManagerPortrait(s, TECH_COLORS[(i + 2) % TECH_COLORS.length]!);
+      p.position.set(s * 0.85 + i * s * 1.3, this.portraitY);
+      this.portraitLayer.addChild(p);
+      this.portraits.set(l.id, p);
+      if (animate) {
+        this.popIn(p);
+        this.deps.particles.burst(p.x, p.y, { count: 10, colors: [palette.coin, palette.uiPanel], speed: 180, size: 4, gravity: 250 });
+      }
+    });
+  }
+
   // ---------- customers at the kitchen table ----------
 
   private resetDynamic(): void {
@@ -433,6 +463,7 @@ export class ShopScene {
     if (!g) return;
     this.time += dtSeconds;
     this.updateStations(dtSeconds);
+    this.syncPortraits(true);
     const flow = this.deps.game.flow;
 
     if (flow.served > this.lastServed) {

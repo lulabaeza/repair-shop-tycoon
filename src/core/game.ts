@@ -3,8 +3,17 @@
  * from it and call its methods; they never own game state.
  */
 import { DEVICE_CONTENT } from '../data/devices';
-import { buyTechnicians, buyTool, completeManualRepair, unlockDevice, unlockLocation, type BuyAmount } from './actions';
+import {
+  buyTechnicians,
+  buyTool,
+  completeManualRepair,
+  hireManager,
+  unlockDevice,
+  unlockLocation,
+  type BuyAmount,
+} from './actions';
 import { economy, type EconomyConfig } from './config';
+import { applyOffline, type OfflineResult } from './offline';
 import { startRepair, tapTarget, type RepairSession, type TapResult } from './repair';
 import {
   beginBenchRepair,
@@ -19,7 +28,10 @@ import { stepFixed, tick, TICK_SECONDS } from './tick';
 
 export type GameEvent =
   | { type: 'paid'; amount: number; deviceId: string }
-  | { type: 'bought'; what: 'technicians' | 'device' | 'location' | 'tool'; id: string };
+  | { type: 'bought'; what: Purchase; id: string }
+  | { type: 'offline'; result: OfflineResult };
+
+export type Purchase = 'technicians' | 'device' | 'location' | 'tool' | 'manager';
 
 /** Devices customers can bring right now: those with close-up art. */
 export const CLOSEUP_DEVICES: readonly string[] = Object.entries(DEVICE_CONTENT)
@@ -99,11 +111,21 @@ export class Game {
     return this.apply(buyTool(this.state, toolId, this.config), 'tool', toolId);
   }
 
-  private apply(next: GameState, what: 'technicians' | 'device' | 'location' | 'tool', id: string): boolean {
+  hireManager(locationId: string): boolean {
+    return this.apply(hireManager(this.state, locationId, this.config), 'manager', locationId);
+  }
+
+  private apply(next: GameState, what: Purchase, id: string): boolean {
     if (next === this.state) return false;
     this.state = next;
     this.emit({ type: 'bought', what, id });
     return true;
+  }
+
+  /** Credit time away (computed by core/offline.ts). Emits 'offline' so the UI can welcome the player back. */
+  addOffline(result: OfflineResult): void {
+    this.state = applyOffline(this.state, result);
+    this.emit({ type: 'offline', result });
   }
 
   /** Debug only: jump ahead in time using the same tick as normal play. */

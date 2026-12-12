@@ -259,3 +259,32 @@ export function makeCounter(w: number, h: number): Container {
   c.addChild(new Graphics().roundRect(-4, 0, w + 8, top, top / 2).fill(palette.wood));
   return c;
 }
+
+/** "Manager on duty" portrait for the wall: a framed head-and-shoulders. Origin: centre. */
+export function makeManagerPortrait(s: number, jumper: number): Container {
+  const c = new Container();
+  const g = new Graphics();
+  g.roundRect(-s / 2, -s * 0.62, s, s * 1.24, s * 0.12).fill(palette.woodDark);
+  g.roundRect(-s / 2 + s * 0.09, -s * 0.53, s - s * 0.18, s * 1.06, s * 0.08).fill(palette.uiPanel);
+  // Shoulders, tie and head.
+  g.roundRect(-s * 0.3, s * 0.05, s * 0.6, s * 0.42, s * 0.18).fill(jumper);
+  g.poly([-s * 0.05, s * 0.07, s * 0.05, s * 0.07, s * 0.03, s * 0.3, 0, s * 0.36, -s * 0.03, s * 0.3]).fill(palette.coin);
+  g.circle(0, -s * 0.13, s * 0.2).fill(palette.lampWarm);
+  g.circle(-s * 0.07, -s * 0.15, s * 0.025).fill(palette.uiText);
+  g.circle(s * 0.07, -s * 0.15, s * 0.025).fill(palette.uiText);
+  const r = s * 0.07;
+  g.moveTo(Math.cos(0.15 * Math.PI) * r, -s * 0.09 + Math.sin(0.15 * Math.PI) * r)
+    .arc(0, -s * 0.09, r, 0.15 * Math.PI, 0.85 * Math.PI)
+    .stroke({ width: Math.max(1.5, s * 0.03), color: palette.uiText, cap: 'round' });
+  // Little gold star: "on duty".
+  const st = s * 0.12;
+  const pts: number[] = [];
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const rr = i % 2 === 0 ? st : st * 0.45;
+    pts.push(s * 0.3 + Math.cos(a) * rr, -s * 0.42 + Math.sin(a) * rr);
+  }
+  g.poly(pts).fill(palette.coin);
+  c.addChild(g);
+  return c;
+}

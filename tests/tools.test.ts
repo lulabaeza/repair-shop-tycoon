@@ -52,12 +52,16 @@ describe('next goal', () => {
     let s = createInitialState();
     expect(nextGoal(s)).toMatchObject({ kind: 'device', id: 'tablet', cost: 3000 });
     s = { ...s, devices: { ...s.devices, tablet: { unlocked: true, technicians: 0 }, 'flip-phone': { unlocked: true, technicians: 0 } } };
+    expect(nextGoal(s)).toMatchObject({ kind: 'manager', id: 'kitchen-table', label: 'Hire a kitchen table manager', cost: 1000 });
+    s = { ...s, managers: { ...s.managers, 'kitchen-table': true } };
     expect(nextGoal(s)).toMatchObject({ kind: 'location', id: 'storefront', label: 'Open the storefront' });
     s = { ...s, locations: { ...s.locations, storefront: { unlocked: true } } };
     expect(nextGoal(s)).toMatchObject({ kind: 'device', id: 'laptop' });
     for (const id of Object.keys(s.devices)) s.devices[id] = { unlocked: true, technicians: 0 };
     expect(nextGoal(s)).toMatchObject({ kind: 'tool', id: 'electric-screwdriver' });
     for (const t of economy.tools) s.tools[t.id] = true;
+    expect(nextGoal(s)).toMatchObject({ kind: 'manager', id: 'storefront' });
+    s.managers['storefront'] = true;
     expect(nextGoal(s).kind).toBe('done');
   });
 });

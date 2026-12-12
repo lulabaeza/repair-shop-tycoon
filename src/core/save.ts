@@ -1,0 +1,183 @@
+/**
+ * Saving: a versioned JSON save, migrations from older versions, and portable save codes.
+ * Pure: storage access goes through the small KeyValueStore interface (localStorage in the
+ * browser, a Map in tests). A save that can't be read is never silently thrown away: the
+ * caller keeps the raw text as a backup.
+ */
+import { economy, type EconomyConfig } from './config';
+import { createInitialState, SAVE_VERSION, type GameState } from './state';
+
+export const SAVE_KEY = 'repair-shop-tycoon.save';
+export const BACKUP_KEY = 'repair-shop-tycoon.save-unreadable';
+export const CODE_PREFIX = 'RST1:';
+
+export interface SaveFile {
+  saveVersion: number;
+  /** Epoch ms of the save; offline earnings count from here. */
+  lastSavedAt: number;
+  state: GameState;
+}
+
+export interface KeyValueStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+  removeItem(key: string): void;
+}
+
+export type LoadResult =
+  | { kind: 'none' }
+  | { kind: 'ok'; save: SaveFile; migratedFrom: number | null }
+  | { kind: 'error'; error: string; raw: string };
+
+export class SaveError extends Error {}
+
+// ---------- migrations ----------
+
+type Json = Record<string, unknown>;
+
+/** Each entry upgrades a save from version `n` to `n + 1`. Saves are plain JSON here. */
+const MIGRATIONS: Record<number, (save: Json) => Json> = {
+  // v1 → v2 (M5): managers per location.
+  1: (save) => {
+    const state = (save['state'] ?? {}) as Json;
+    return { ...save, saveVersion: 2, state: { ...state, saveVersion: 2, managers: {} } };
+  },
+};
+
+function isObj(v: unknown): v is Json {
+  return typeof v === 'object' && v !== null && !Array.isArray(v);
+}
+
+function count(v: unknown, path: string, integer = false): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || (integer && !Number.isInteger(v))) {
+    throw new SaveError(`${path} must be a ${integer ? 'whole ' : ''}number ≥ 0`);
+  }
+  return v;
+}
+
+function flag(v: unknown, path: string): boolean {
+  if (v === undefined) return false;
+  if (typeof v !== 'boolean') throw new SaveError(`${path} must be true or false`);
+  return v;
+}
+
+/**
+ * Check a (migrated) state and fit it to the current config: devices, locations, tools and
+ * locations added to economy.json since the save start locked/unowned; ids no longer in the
+ * config are dropped.
+ */
+function normalizeState(raw: unknown, config: EconomyConfig): GameState {
+  if (!isObj(raw)) throw new SaveError('state is missing');
+  const fresh = createInitialState(config);
+  const devicesIn = isObj(raw['devices']) ? raw['devices'] : {};
+  const locationsIn = isObj(raw['locations']) ? raw['locations'] : {};
+  const toolsIn = isObj(raw['tools']) ? raw['tools'] : {};
+  const managersIn = isObj(raw['managers']) ? raw['managers'] : {};
+
+  const state: GameState = {
+    ...fresh,
+    coins: count(raw['coins'], 'coins'),
+    lifetimeEarnings: count(raw['lifetimeEarnings'], 'lifetimeEarnings'),
+    playTimeSeconds: count(raw['playTimeSeconds'], 'playTimeSeconds'),
+    reputation: count(raw['reputation'], 'reputation', true),
+  };
+  for (const d of config.devices) {
+    const v = devicesIn[d.id];
+    if (v === undefined) continue;
+    if (!isObj(v)) throw new SaveError(`devices.${d.id} is malformed`);
+    state.devices[d.id] = {
+      unlocked: flag(v['unlocked'], `devices.${d.id}.unlocked`) || d.unlockCost === 0,
+      technicians: count(v['technicians'], `devices.${d.id}.technicians`, true),
+    };
+  }
+  for (const l of config.locations) {
+    const v = locationsIn[l.id];
+    if (v === undefined) continue;
+    if (!isObj(v)) throw new SaveError(`locations.${l.id} is malformed`);
+    state.locations[l.id] = { unlocked: flag(v['unlocked'], `locations.${l.id}.unlocked`) || l.unlockCost === 0 };
+  }
+  for (const t of config.tools) state.tools[t.id] = flag(toolsIn[t.id], `tools.${t.id}`);
+  for (const l of config.locations) state.managers[l.id] = flag(managersIn[l.id], `managers.${l.id}`);
+  return state;
+}
+
+/** Parse save JSON (any supported version) into a current SaveFile. Throws SaveError. */
+export function parseSave(text: string, config: EconomyConfig = economy): { save: SaveFile; migratedFrom: number | null } {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new SaveError('not valid JSON');
+  }
+  if (!isObj(data)) throw new SaveError('not a save');
+  const version = data['saveVersion'];
+  if (typeof version !== 'number' || !Number.isInteger(version) || version < 1) throw new SaveError('missing save version');
+  if (version > SAVE_VERSION) throw new SaveError(`made by a newer version of the game (save v${version})`);
+  let json: Json = data;
+  for (let v = version; v < SAVE_VERSION; v++) {
+    const migrate = MIGRATIONS[v];
+    if (!migrate) throw new SaveError(`no migration from save v${v}`);
+    json = migrate(json);
+  }
+  const lastSavedAt = json['lastSavedAt'];
+  if (typeof lastSavedAt !== 'number' || !Number.isFinite(lastSavedAt)) throw new SaveError('missing save time');
+  const state = normalizeState(json['state'], config);
+  return { save: { saveVersion: SAVE_VERSION, lastSavedAt, state }, migratedFrom: version < SAVE_VERSION ? version : null };
+}
+
+export function serializeSave(state: GameState, now: number): string {
+  const save: SaveFile = { saveVersion: SAVE_VERSION, lastSavedAt: now, state: { ...state, saveVersion: SAVE_VERSION } };
+  return JSON.stringify(save);
+}
+
+// ---------- storage ----------
+
+export function writeSave(store: KeyValueStore, state: GameState, now: number): void {
+  store.setItem(SAVE_KEY, serializeSave(state, now));
+}
+
+/** Read the save. An unreadable one is copied to BACKUP_KEY so it's never lost. */
+export function readSave(store: KeyValueStore, config: EconomyConfig = economy): LoadResult {
+  const raw = store.getItem(SAVE_KEY);
+  if (raw === null) return { kind: 'none' };
+  try {
+    const { save, migratedFrom } = parseSave(raw, config);
+    return { kind: 'ok', save, migratedFrom };
+  } catch (e) {
+    store.setItem(BACKUP_KEY, raw);
+    return { kind: 'error', error: e instanceof Error ? e.message : String(e), raw };
+  }
+}
+
+// ---------- save codes ----------
+
+function toBase64(text: string): string {
+  const bytes = new TextEncoder().encode(text);
+  let bin = '';
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+}
+
+function fromBase64(code: string): string {
+  const bin = atob(code);
+  const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
+/** A copy-paste code for moving a shop to another device. */
+export function exportCode(state: GameState, now: number): string {
+  return CODE_PREFIX + toBase64(serializeSave(state, now));
+}
+
+/** Read a save code. Whitespace and line breaks (from chat apps) are ignored. Throws SaveError. */
+export function importCode(code: string, config: EconomyConfig = economy): SaveFile {
+  const clean = code.replace(/\s+/g, '');
+  if (!clean.startsWith(CODE_PREFIX)) throw new SaveError("that doesn't look like a save code");
+  let text: string;
+  try {
+    text = fromBase64(clean.slice(CODE_PREFIX.length));
+  } catch {
+    throw new SaveError('the code is incomplete or damaged');
+  }
+  return parseSave(text, config).save;
+}
