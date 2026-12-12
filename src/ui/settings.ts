@@ -1,9 +1,13 @@
 /**
- * Settings sheet: sound, and moving your shop with a save code (export / import).
+ * Settings sheet: sound, music, number format, achievements, and moving your shop with a
+ * save code (export / import).
  * Importing asks first, inside the game (no browser dialogs), because it replaces the shop.
  */
 import pkg from '../../package.json';
+import type { Music } from '../audio/music';
 import type { SoundManager } from '../audio/sound';
+import { formatNumber, getNumberStyle, setNumberStyle, type NumberStyle } from '../core/format';
+import { writeMusicOn, writeNumberStyle } from '../platform/preferences';
 import { importCode, SaveError } from '../core/save';
 import type { Persistence } from '../platform/persistence';
 import { button, el, openModal } from './modal';
@@ -14,6 +18,10 @@ export interface SettingsDeps {
   persistence: Persistence;
   /** Called after the sound setting changes, so the HUD button can update. */
   onSoundChanged: () => void;
+  music: Music;
+  openAchievements: () => void;
+  /** How many achievements are earned, of how many. */
+  achievementCount: () => { earned: number; total: number };
 }
 
 export function openSettings(deps: SettingsDeps): void {
@@ -44,6 +52,65 @@ export function openSettings(deps: SettingsDeps): void {
   renderSound();
   soundRow.append(soundBtn);
   c.append(soundRow);
+
+  // Music (plays only while sound is on too).
+  const musicRow = el('div', 'settings-row');
+  musicRow.append(el('span', 'settings-label', 'Music'));
+  const musicBtn = button('toggle', '', () => {
+    deps.music.setEnabled(!deps.music.on);
+    writeMusicOn(deps.music.on);
+    renderMusic();
+    deps.sound.play('click');
+  });
+  const renderMusic = () => {
+    const on = deps.music.on;
+    musicBtn.textContent = on ? 'On' : 'Off';
+    musicBtn.classList.toggle('on', on);
+    musicBtn.setAttribute('aria-pressed', String(on));
+  };
+  renderMusic();
+  musicRow.append(musicBtn);
+  c.append(musicRow);
+
+  // Number format.
+  const numbersRow = el('div', 'settings-row');
+  numbersRow.append(el('span', 'settings-label', 'Big numbers'));
+  const choices = el('div', 'segmented');
+  choices.setAttribute('role', 'radiogroup');
+  choices.setAttribute('aria-label', 'Big numbers');
+  const styles: { style: NumberStyle; label: string }[] = [
+    { style: 'short', label: formatNumber(1_234_000, 0, 'short') },
+    { style: 'scientific', label: formatNumber(1_234_000, 0, 'scientific') },
+  ];
+  const styleBtns = styles.map(({ style, label }) => {
+    const b = button('segment', label, () => {
+      setNumberStyle(style);
+      writeNumberStyle(style);
+      renderNumbers();
+      deps.sound.play('click');
+    });
+    b.setAttribute('role', 'radio');
+    choices.append(b);
+    return { style, b };
+  });
+  const renderNumbers = () => {
+    for (const { style, b } of styleBtns) {
+      const on = getNumberStyle() === style;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-checked', String(on));
+    }
+  };
+  renderNumbers();
+  numbersRow.append(choices);
+  c.append(numbersRow);
+
+  // Achievements.
+  const { earned, total } = deps.achievementCount();
+  const trophies = button('modal-btn', `★ Achievements (${earned}/${total})`, () => {
+    deps.sound.play('click');
+    deps.openAchievements();
+  });
+  c.append(trophies);
 
   // Export.
   c.append(el('h3', 'settings-heading', 'Move your shop'));

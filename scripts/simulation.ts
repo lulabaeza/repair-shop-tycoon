@@ -35,6 +35,7 @@ import { createInitialState, type GameState } from '../src/core/state';
 import { tick } from '../src/core/tick';
 import { addParts, craftGadget, rarePart } from '../src/core/workshop';
 import { earningsForReputation, sellToChain, suggestedGain } from '../src/core/prestige';
+import { claimAchievements } from '../src/core/achievements';
 
 export type PlayerStyle = 'goal' | 'active' | 'no-boost' | 'idle';
 
@@ -212,6 +213,8 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
   let purchases = 0;
   /** Fractional parts from hand repairs not yet on the shelf. */
   const handParts: Record<string, number> = {};
+  /** Fractional hand repairs not yet counted. */
+  let handRepairCarry = 0;
 
   // Lifetime-earnings thresholds to time exactly (reputation 1, mall kiosk cost).
   const lifetimeMarks: { key: string; value: number }[] = [
@@ -261,6 +264,10 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
     if (handDevice) {
       const d = config.devices.find((x) => x.id === handDevice)!;
       const repairs = dt / d.repairTimeSeconds;
+      handRepairCarry += repairs;
+      const done = Math.floor(handRepairCarry);
+      handRepairCarry -= done;
+      s = { ...s, handRepairs: s.handRepairs + done };
       for (const part of d.salvage) handParts[part] = (handParts[part] ?? 0) + (repairs * config.salvage.handDropChance) / d.salvage.length;
       const rare = rarePart(config);
       if (rare) handParts[rare] = (handParts[rare] ?? 0) + repairs * config.salvage.rareDropChance;
@@ -280,6 +287,14 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
         mark(`gadget:${g.id}`, `crafted ${g.name}`);
       }
     }
+    claim();
+  };
+
+  /** Award achievements as the real game does after every change. */
+  const claim = () => {
+    const r = claimAchievements(s, config);
+    s = r.state;
+    for (const id of r.earned) mark(`achievement:${id}`, `achievement ${id}`);
   };
 
   /** Advance, stopping at checkpoints to snapshot. */
@@ -302,6 +317,7 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
     }
     if (next === s) throw new Error(`Simulation stuck: could not afford "${option.label}"`);
     s = next;
+    claim();
     purchases++;
     mark('first-purchase', `first purchase: ${option.label}`);
     if (option.key.startsWith('tool:') || option.key.startsWith('manager:')) mark(option.key, option.label);

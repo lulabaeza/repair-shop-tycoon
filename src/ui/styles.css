@@ -1196,3 +1196,110 @@ body {
   background: var(--coin);
   clip-path: polygon(50% 0, 62% 36%, 100% 38%, 70% 60%, 80% 100%, 50% 77%, 20% 100%, 30% 60%, 0 38%, 38% 36%);
 }
+
+/* ---------- settings: number style, achievements ---------- */
+
+.settings > * {
+  flex-shrink: 0;
+}
+
+.segmented {
+  display: flex;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--floor);
+}
+
+.segment {
+  min-width: 68px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+.segment.on {
+  background: var(--panel);
+  box-shadow: 0 1px 3px rgba(74, 59, 47, 0.18);
+}
+
+.achievements > * {
+  flex-shrink: 0;
+}
+
+.achievement-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.achievement {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 64px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: var(--wall);
+}
+
+.achievement .row-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.achievement .medal {
+  flex: 0 0 36px;
+  height: 36px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px dashed rgba(74, 59, 47, 0.25);
+  font-size: 20px;
+  color: var(--coin-text);
+}
+
+.achievement.done .medal {
+  border: 0;
+  background: var(--coin);
+  color: var(--panel);
+}
+
+.achievement:not(.done) .row-name {
+  opacity: 0.7;
+}
+
+.achievement-bonus {
+  flex: 0 0 auto;
+  font-size: 13px;
+  font-weight: 800;
+  color: #5f8f5f;
+}
+
+.achievement:not(.done) .achievement-bonus {
+  opacity: 0.6;
+}
+
+.achievement-bar {
+  height: 6px;
+  margin: 6px 0 2px;
+  border-radius: 999px;
+  background: rgba(74, 59, 47, 0.12);
+  overflow: hidden;
+}
+
+.achievement-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--coin);
+}
+
+.row-meta.small {
+  font-size: 12px;
+}

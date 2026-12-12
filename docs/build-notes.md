@@ -73,7 +73,17 @@ and `docs/decisions.md`. Keep this file short; add a rule when a mistake was mad
 
 ## Status
 
-M8 (prestige: sell to a chain) done and checked in the browser at 390×844. Next is M9.
+M9 code done (installable offline app, music, settings, achievements) and checked in the browser at
+390×844. Still to do for M9: deploy to a static host and share the link.
+
+- `npm run e2e` also builds the game and runs `tests/e2e/pwa.spec.ts` against `vite preview` on :4173
+  (project "installed-app"): the service worker only exists in a production build.
+- Achievements are `src/core/achievements.ts`; `Game` awards them after every change and emits
+  `achievement`. A new number in an achievement goes in economy.json like any other.
+- Device preferences (sound, music, number style) live in localStorage outside the save.
+- Change the icon in `scripts/icons.ts`, then `npm run icons` and commit `public/`.
+
+M8 (prestige: sell to a chain) done.
 
 - Prestige rules are `src/core/prestige.ts`; the sheet is `src/ui/sell.ts`, the map card is at the bottom
   of `src/ui/map.ts`. `Game.sell()` emits `sold`; persistence saves on it and the shop scene rebuilds.

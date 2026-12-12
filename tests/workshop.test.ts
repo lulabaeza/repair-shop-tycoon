@@ -185,7 +185,8 @@ describe('homemade robot', () => {
     expect(g.isRobotTapping(target)).toBe(true);
     const coins = g.state.coins;
     g.frame(1);
-    expect(g.state.coins - coins).toBeCloseTo(totalIncomePerSecond(s, target), 6);
+    // g.state, not s: the game awards achievements the shop already deserves (e.g. Tinkerer).
+    expect(g.state.coins - coins).toBeCloseTo(totalIncomePerSecond(g.state, target), 6);
     const other = target === 'smartphone' ? 'tablet' : 'smartphone';
     g.tapBench(other);
     expect(g.isBoosted(other)).toBe(true);

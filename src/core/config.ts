@@ -60,6 +60,23 @@ export interface GadgetConfig {
   effect: GadgetEffect;
 }
 
+export type AchievementCondition =
+  | { kind: 'hand-repairs'; count: number }
+  | { kind: 'technicians'; count: number }
+  | { kind: 'location'; location: string }
+  | { kind: 'all-devices' }
+  | { kind: 'gadgets'; count: number }
+  | { kind: 'sold'; count: number }
+  | { kind: 'total-earnings'; count: number };
+
+export interface AchievementConfig {
+  id: string;
+  name: string;
+  condition: AchievementCondition;
+  /** Permanent income bonus once earned (0.02 = +2%), added to the other achievements' bonuses. */
+  bonus: number;
+}
+
 export interface LocationConfig {
   id: string;
   name: string;
@@ -118,6 +135,7 @@ export interface EconomyConfig {
   managers: ManagersConfig;
   salvage: SalvageConfig;
   gadgets: GadgetConfig[];
+  achievements: AchievementConfig[];
   prestige: PrestigeConfig;
   manualRepair: ManualRepairConfig;
   pacingTargets: PacingTargets;
@@ -308,6 +326,40 @@ function parseGadget(v: unknown, i: number, partIds: Set<string>, deviceIds: Set
   return { id: str(o, 'id', p), name: str(o, 'name', p), recipe, effect };
 }
 
+function parseAchievement(v: unknown, i: number, locationIds: Set<string>, gadgetCount: number): AchievementConfig {
+  const p = `achievements[${i}]`;
+  const o = obj(v, p);
+  const c = obj(o['condition'], `${p}.condition`);
+  const cp = `${p}.condition`;
+  const count = (max = Infinity) => num(c, 'count', cp, { min: 1, max, integer: true });
+  let condition: AchievementCondition;
+  switch (c['kind']) {
+    case 'hand-repairs':
+    case 'technicians':
+    case 'sold':
+      condition = { kind: c['kind'], count: count() };
+      break;
+    case 'gadgets':
+      condition = { kind: 'gadgets', count: count(gadgetCount) };
+      break;
+    case 'total-earnings':
+      condition = { kind: 'total-earnings', count: num(c, 'count', cp, { gt: 0 }) };
+      break;
+    case 'location': {
+      const location = str(c, 'location', cp);
+      if (!locationIds.has(location)) fail(`${cp}.location`, `refers to unknown location "${location}"`);
+      condition = { kind: 'location', location };
+      break;
+    }
+    case 'all-devices':
+      condition = { kind: 'all-devices' };
+      break;
+    default:
+      fail(`${cp}.kind`, 'must be one of hand-repairs, technicians, location, all-devices, gadgets, sold, total-earnings');
+  }
+  return { id: str(o, 'id', p), name: str(o, 'name', p), condition, bonus: num(o, 'bonus', p, { min: 0, max: 1 }) };
+}
+
 function parseTool(v: unknown, i: number): ToolConfig {
   const p = `tools[${i}]`;
   const o = obj(v, p);
@@ -405,6 +457,11 @@ export function parseEconomy(raw: unknown): EconomyConfig {
   const gadgets = arr(root['gadgets'], 'gadgets').map((g, i) => parseGadget(g, i, partIds, deviceIds));
   uniqueIds(gadgets, 'gadgets');
 
+  const achievements = arr(root['achievements'], 'achievements').map((a, i) =>
+    parseAchievement(a, i, locationIds, gadgets.length),
+  );
+  uniqueIds(achievements, 'achievements');
+
   return {
     version: num(root, 'version', '(root)', { min: 1, integer: true }),
     global: parseGlobal(root['global']),
@@ -414,6 +471,7 @@ export function parseEconomy(raw: unknown): EconomyConfig {
     managers: parseManagers(root['managers'], locationIds),
     salvage,
     gadgets,
+    achievements,
     prestige: parsePrestige(root['prestige']),
     manualRepair: parseManualRepair(root['manualRepair']),
     pacingTargets: parsePacing(root['pacingTargets']),

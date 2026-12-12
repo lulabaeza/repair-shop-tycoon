@@ -67,6 +67,14 @@ Measured with `npm run simulate -- --prestige` (goal-follower). Run 1 sells at t
 | 2 days | 48 | 1 day 0h | 0.51 | 1 day 3h |
 | 3 days | 65 | 1 day 7h | 0.43 | 1 day 12h |
 
+## Achievements (M9)
+
+```
+income multiplier = 1 + sum of the bonuses of achievements earned   (technicians and hand repairs)
+```
+
+13 achievements in `economy.json`, +25% in total. Kept forever, also when selling. Hand repairs, sales and total earnings count across all runs; technicians, locations, devices and gadgets are checked in the current run. With them, the goal-follower is first suggested to sell at 1 day 22h (was 2 days 2h) and run 2 reaches run 1's two-day peak in 0.47× the time (was 0.51×).
+
 ## Pacing (from the sheet)
 
 Assumes 10 technicians on the newest device and ignores income from older devices, so real play is somewhat faster. Treat these as an upper bound.

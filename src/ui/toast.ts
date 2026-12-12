@@ -4,7 +4,15 @@
 
 const SHOW_MS = 5000;
 
-export function showToast(app: HTMLElement, text: string, ms = SHOW_MS): void {
+/** Toasts take turns: the next one shows when the current one is gone. */
+let queue: Promise<void> = Promise.resolve();
+
+/** `onTap` runs when the player taps the toast (it closes either way). */
+export function showToast(app: HTMLElement, text: string, ms = SHOW_MS, onTap?: () => void): void {
+  queue = queue.then(() => new Promise<void>((done) => present(app, text, ms, done, onTap)));
+}
+
+function present(app: HTMLElement, text: string, ms: number, done: () => void, onTap?: () => void): void {
   const toast = document.createElement('button');
   toast.type = 'button';
   toast.className = 'toast';
@@ -17,9 +25,15 @@ export function showToast(app: HTMLElement, text: string, ms = SHOW_MS): void {
     if (gone) return;
     gone = true;
     toast.classList.remove('show');
-    setTimeout(() => toast.remove(), 300);
+    setTimeout(() => {
+      toast.remove();
+      done();
+    }, 300);
   };
-  toast.addEventListener('click', hide);
+  toast.addEventListener('click', () => {
+    hide();
+    onTap?.();
+  });
   setTimeout(hide, ms);
 }
 

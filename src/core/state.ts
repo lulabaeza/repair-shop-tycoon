@@ -5,7 +5,7 @@
 import { economy, type EconomyConfig } from './config';
 
 /** Bump when GameState's shape changes, and add a migration in save.ts. */
-export const SAVE_VERSION = 5;
+export const SAVE_VERSION = 6;
 
 export interface DeviceState {
   unlocked: boolean;
@@ -29,6 +29,10 @@ export interface GameState {
   reputation: number;
   /** How many times the shop was sold to a chain. */
   timesSold: number;
+  /** Repairs finished by hand in the close-up, across all runs. */
+  handRepairs: number;
+  /** Achievements earned (id → true). Kept across runs. */
+  achievements: Record<string, boolean>;
   devices: Record<string, DeviceState>;
   locations: Record<string, LocationState>;
   /** Tools owned (bought once). */
@@ -66,6 +70,8 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
   for (const p of config.salvage.parts) parts[p.id] = 0;
   const gadgets: Record<string, boolean> = {};
   for (const g of config.gadgets) gadgets[g.id] = false;
+  const achievements: Record<string, boolean> = {};
+  for (const a of config.achievements) achievements[a.id] = false;
   const salvageProgress: Record<string, number> = {};
   for (const d of config.devices) salvageProgress[d.id] = 0;
   return {
@@ -76,6 +82,8 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
     playTimeSeconds: 0,
     reputation: 0,
     timesSold: 0,
+    handRepairs: 0,
+    achievements,
     devices,
     locations,
     tools,

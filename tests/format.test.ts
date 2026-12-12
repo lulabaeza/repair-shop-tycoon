@@ -1,5 +1,32 @@
 import { describe, expect, it } from 'vitest';
-import { formatDuration, formatNumber, suffixForTier } from '../src/core/format';
+import { formatDuration, formatNumber, getNumberStyle, setNumberStyle, suffixForTier } from '../src/core/format';
+
+describe('scientific style', () => {
+  it('writes 3 significant digits and the power of ten, rounded down', () => {
+    expect(formatNumber(1234, 0, 'scientific')).toBe('1.23e3');
+    expect(formatNumber(1000, 0, 'scientific')).toBe('1e3');
+    expect(formatNumber(999_999, 0, 'scientific')).toBe('9.99e5');
+    expect(formatNumber(4.65e12, 0, 'scientific')).toBe('4.65e12');
+    expect(formatNumber(1e15, 0, 'scientific')).toBe('1e15');
+    expect(formatNumber(-25_000, 0, 'scientific')).toBe('-2.5e4');
+  });
+
+  it('keeps small numbers plain', () => {
+    expect(formatNumber(999, 0, 'scientific')).toBe('999');
+    expect(formatNumber(1.75, 1, 'scientific')).toBe('1.7');
+  });
+
+  it('the player setting changes the default style', () => {
+    expect(getNumberStyle()).toBe('short');
+    setNumberStyle('scientific');
+    try {
+      expect(formatNumber(2_500_000)).toBe('2.5e6');
+    } finally {
+      setNumberStyle('short');
+    }
+    expect(formatNumber(2_500_000)).toBe('2.5M');
+  });
+});
 
 describe('formatNumber', () => {
   it('shows whole numbers below 1,000 (rounded down)', () => {

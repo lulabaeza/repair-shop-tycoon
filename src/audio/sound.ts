@@ -38,6 +38,8 @@ function readMutedPreference(): boolean {
 export class SoundManager {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
+  /** Where music plays: beside the effects (its own volume), through the same compressor. */
+  private musicOut: GainNode | null = null;
   private noiseBuffer: AudioBuffer | null = null;
   private lastCoinAt = 0;
   private _muted = readMutedPreference();
@@ -54,6 +56,14 @@ export class SoundManager {
       // Storage blocked: the setting just lasts for this visit.
     }
     if (this.master && this.ctx) this.master.gain.setTargetAtTime(muted ? 0 : MASTER_VOLUME, this.ctx.currentTime, 0.02);
+    for (const fn of this.mutedListeners) fn();
+  }
+
+  private readonly mutedListeners = new Set<() => void>();
+
+  /** Called whenever sound is turned on or off (from the HUD or settings). */
+  onMutedChange(fn: () => void): void {
+    this.mutedListeners.add(fn);
   }
 
   /**
@@ -76,6 +86,8 @@ export class SoundManager {
         this.master = this.ctx.createGain();
         this.master.gain.value = this._muted ? 0 : MASTER_VOLUME;
         this.master.connect(compressor);
+        this.musicOut = this.ctx.createGain();
+        this.musicOut.connect(compressor);
         const len = Math.floor(this.ctx.sampleRate * 0.5);
         this.noiseBuffer = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
         const data = this.noiseBuffer.getChannelData(0);
@@ -113,6 +125,12 @@ export class SoundManager {
     }
     // Touch-down may only wake an existing context, never create one.
     target.addEventListener('pointerdown', () => this.unlock('pointerdown', false), opts);
+  }
+
+  /** The running audio context and the music output, once audio is unlocked; else null. */
+  musicTarget(): { ctx: AudioContext; out: GainNode } | null {
+    if (!this.ctx || !this.musicOut || this.ctx.state !== 'running') return null;
+    return { ctx: this.ctx, out: this.musicOut };
   }
 
   // ---------- diagnostics (shown by the ?debug panel) ----------

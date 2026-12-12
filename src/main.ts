@@ -18,6 +18,13 @@ import { Hud } from './ui/hud';
 import { UpgradePanel } from './ui/upgradePanel';
 import { MapSheet } from './ui/map';
 import { WorkshopSheet } from './ui/workshop';
+import { Music } from './audio/music';
+import { getAchievement } from './core/achievements';
+import { economy } from './core/config';
+import { setNumberStyle } from './core/format';
+import { readMusicOn, readNumberStyle } from './platform/preferences';
+import { setUpOfflinePlay } from './platform/pwa';
+import { achievementBonusText, achievementText, openAchievements } from './ui/achievements';
 import { bonusText, SellSheet } from './ui/sell';
 import { openSettings } from './ui/settings';
 import { shouldWelcome, showWelcomeBack } from './ui/welcomeBack';
@@ -42,18 +49,34 @@ async function start(): Promise<void> {
   // Pixi text needs the font loaded before it measures anything.
   await Promise.all(['600', '700', '800'].map((w) => document.fonts.load(`${w} 16px Nunito`)));
 
+  setNumberStyle(readNumberStyle());
   const persistence = new Persistence();
   const loaded = persistence.load();
   const game = new Game(loaded.state ?? undefined);
   const sound = new SoundManager();
   sound.installUnlock();
+  const music = new Music(sound);
+  music.setEnabled(readMusicOn());
   if (isDebugEnabled()) mountDebugPanel(sound, game, persistence);
+  const showAchievements = () => openAchievements(appEl, game, sound);
   const hud: Hud = new Hud(
     appEl,
     requireEl('hud'),
     game,
     sound,
-    () => openSettings({ app: appEl, sound, persistence, onSoundChanged: () => hud.renderMute() }),
+    () =>
+      openSettings({
+        app: appEl,
+        sound,
+        persistence,
+        music,
+        onSoundChanged: () => hud.renderMute(),
+        openAchievements: showAchievements,
+        achievementCount: () => ({
+          earned: economy.achievements.filter((a) => game.state.achievements[a.id]).length,
+          total: economy.achievements.length,
+        }),
+      }),
     () => map.open(),
     () => workshop.open(),
   );
@@ -100,6 +123,21 @@ async function start(): Promise<void> {
       else showFirstPartHint();
     }
   });
+  // A new achievement: a chime and a toast (after the close-up, like the first-part hint).
+  game.on((e) => {
+    if (e.type !== 'achievement') return;
+    const a = getAchievement(e.id);
+    const text = `★ ${a.name}! ${achievementText(a)} ${achievementBonusText(a)}, for good.`;
+    if (closeup.isOpen) pendingToasts.push(text);
+    else {
+      // After whatever caused it has shown its own message (e.g. "Sold!" comes before "Sold out").
+      queueMicrotask(() => {
+        sound.play('chime');
+        showToast(appEl, text, 4500);
+      });
+    }
+  });
+  const pendingToasts: string[] = [];
   let firstPartHint = false;
   const showFirstPartHint = () => {
     firstPartHint = false;
@@ -135,6 +173,9 @@ async function start(): Promise<void> {
     onClosed: () => {
       hud.setCloseupMode(false);
       if (firstPartHint) showFirstPartHint();
+      if (pendingToasts.length > 0) sound.play('chime');
+      for (const text of pendingToasts) showToast(appEl, text, 4500);
+      pendingToasts.length = 0;
     },
   });
 
@@ -190,6 +231,7 @@ async function start(): Promise<void> {
   if (loaded.offline) welcome(loaded.offline);
   if (loaded.unreadable) showToast(appEl, 'Your old save couldn’t be read, so a new shop opened. A copy was kept.', 6000);
   persistence.attach(game, welcome);
+  setUpOfflinePlay(appEl, () => persistence.save());
 
   const resize = () => {
     const w = Math.max(1, sceneEl.clientWidth);

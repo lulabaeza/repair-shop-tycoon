@@ -159,6 +159,22 @@
       "effect": { "kind": "device", "device": "desktop-pc", "multiplier": 1.5 }
     }
   ],
+  "_achievementsNote": "Kept forever (across sales). Each adds its bonus to one permanent income multiplier: 1 + sum of bonuses earned. Hand repairs, sales and total earnings count across all runs; technicians, locations, devices and gadgets are checked in the current run.",
+  "achievements": [
+    { "id": "first-fix", "name": "First fix", "condition": { "kind": "hand-repairs", "count": 1 }, "bonus": 0.01 },
+    { "id": "steady-hands", "name": "Steady hands", "condition": { "kind": "hand-repairs", "count": 100 }, "bonus": 0.02 },
+    { "id": "golden-screwdriver", "name": "Golden screwdriver", "condition": { "kind": "hand-repairs", "count": 500 }, "bonus": 0.03 },
+    { "id": "open-for-business", "name": "Open for business", "condition": { "kind": "location", "location": "storefront" }, "bonus": 0.01 },
+    { "id": "mall-walker", "name": "Mall walker", "condition": { "kind": "location", "location": "mall-kiosk" }, "bonus": 0.01 },
+    { "id": "full-house", "name": "Full house", "condition": { "kind": "technicians", "count": 100 }, "bonus": 0.01 },
+    { "id": "museum-of-tech", "name": "Museum of tech", "condition": { "kind": "all-devices" }, "bonus": 0.02 },
+    { "id": "tinkerer", "name": "Tinkerer", "condition": { "kind": "gadgets", "count": 1 }, "bonus": 0.01 },
+    { "id": "mad-inventor", "name": "Mad inventor", "condition": { "kind": "gadgets", "count": 8 }, "bonus": 0.03 },
+    { "id": "pocket-change", "name": "Pocket change", "condition": { "kind": "total-earnings", "count": 1e9 }, "bonus": 0.01 },
+    { "id": "tech-tycoon", "name": "Tech tycoon", "condition": { "kind": "total-earnings", "count": 1e12 }, "bonus": 0.02 },
+    { "id": "sold-out", "name": "Sold out", "condition": { "kind": "sold", "count": 1 }, "bonus": 0.03 },
+    { "id": "serial-founder", "name": "Serial founder", "condition": { "kind": "sold", "count": 3 }, "bonus": 0.04 }
+  ],
   "prestige": {
     "name": "Sell to a chain",
     "currency": "reputation",

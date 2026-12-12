@@ -81,3 +81,13 @@
 - Balance: prestige divisor 1e6 → 2e9; first sale suggested at 50 reputation (goal-follower: 2 days 2 h), later ones at +50% reputation. A two-day sale gives 48 reputation (+96%), and run 2 reaches run 1's peak in 0.51x the time.
 - Simulation: start from any state and stop at an earnings target; `prestigeCheck()` and `npm run simulate -- --prestige` time run 2 against run 1; the goal report shows when a sale is first suggested.
 - Tests: `tests/prestige.test.ts` (formula, sale, no farming, bonus applied, migration, pacing in the sim), config checks for the new fields, and an e2e test for the whole sell flow.
+
+## M9 — Installable app, music, settings, achievements (2026-12-12)
+
+- PWA via `vite-plugin-pwa`: manifest (standalone, portrait, cream theme), icons (192, 512, maskable 512, Apple touch 180, favicon), and a service worker that precaches the whole game so it plays offline. New versions are offered with a "Tap to update" toast, never forced. iPhone home-screen meta tags.
+- `npm run icons` (`scripts/icons.ts`) draws the icon as SVG and renders every PNG size with Playwright's Chromium.
+- Music: `src/audio/lofi.ts` (the loop as data: ii–V–I–vi at 72 BPM with swing, soft drums, sparse bell melody, seeded per bar) and `src/audio/music.ts` (Web Audio synths, warm low-pass, fades, pauses while hidden). On by default; plays only while sound is on.
+- Settings: Music on/off, big numbers "1.23M" or "1.23e6" (`formatNumber` styles), and an Achievements button. Kept as device preferences (`src/platform/preferences.ts`).
+- Achievements: 13 in `economy.json` (hand repairs, technicians, locations, all devices, gadgets, sales, total earnings), each a small permanent income bonus; `src/core/achievements.ts`; save v6 adds `achievements` and `handRepairs`. Kept when selling. Announced with a chime and a toast; listed with progress in the achievements sheet.
+- Toasts now queue instead of overlapping.
+- Tests: achievements, the lo-fi loop, scientific numbers, config checks; e2e for settings, the first achievement, and a new "installed-app" project that builds the game and checks the manifest, the service worker and playing offline.

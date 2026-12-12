@@ -61,6 +61,12 @@ const MIGRATIONS: Record<number, (save: Json) => Json> = {
       state: { ...state, saveVersion: 5, totalEarnings: state['lifetimeEarnings'] ?? 0, timesSold: 0 },
     };
   },
+  // v5 → v6 (M9): achievements and the hand-repair count. Achievements already deserved are
+  // awarded by the game when the save loads.
+  5: (save) => {
+    const state = (save['state'] ?? {}) as Json;
+    return { ...save, saveVersion: 6, state: { ...state, saveVersion: 6, handRepairs: 0, achievements: {} } };
+  },
 };
 
 function isObj(v: unknown): v is Json {
@@ -100,6 +106,7 @@ function normalizeState(raw: unknown, config: EconomyConfig): GameState {
     playTimeSeconds: count(raw['playTimeSeconds'], 'playTimeSeconds'),
     reputation: count(raw['reputation'], 'reputation', true),
     timesSold: count(raw['timesSold'], 'timesSold', true),
+    handRepairs: count(raw['handRepairs'], 'handRepairs', true),
   };
   // All-time earnings can never be below this run's.
   state.totalEarnings = Math.max(count(raw['totalEarnings'], 'totalEarnings'), state.lifetimeEarnings);
@@ -127,6 +134,8 @@ function normalizeState(raw: unknown, config: EconomyConfig): GameState {
     if (partsIn[p.id] !== undefined) state.parts[p.id] = count(partsIn[p.id], `parts.${p.id}`, true);
   }
   for (const g of config.gadgets) state.gadgets[g.id] = flag(gadgetsIn[g.id], `gadgets.${g.id}`);
+  const achievementsIn = isObj(raw['achievements']) ? raw['achievements'] : {};
+  for (const a of config.achievements) state.achievements[a.id] = flag(achievementsIn[a.id], `achievements.${a.id}`);
   for (const d of config.devices) {
     if (progressIn[d.id] !== undefined) state.salvageProgress[d.id] = count(progressIn[d.id], `salvageProgress.${d.id}`);
   }

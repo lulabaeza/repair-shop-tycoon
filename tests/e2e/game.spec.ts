@@ -143,3 +143,44 @@ test('selling to a chain: goal card → offer → confirm → a fresh run that k
   await page.locator('.map-btn').click();
   await expect(page.locator('.sell-card')).toContainText(`★ ${points} reputation`);
 });
+
+test('settings: big-number style, music, and the achievements list', async ({ page }) => {
+  const s = kitchenShop();
+  s.coins = 1_500_000;
+  await seedSave(page, s);
+  await openGame(page);
+  // The shop already deserved some achievements: awarded quietly on load, no toast storm.
+  await expect(page.locator('.toast')).toHaveCount(0);
+  await expect(page.locator('.coins-value')).toHaveText(/^1\.5\dM$/);
+
+  await page.locator('.settings-btn').click();
+  const settings = page.locator('.modal-card.settings');
+  await settings.getByRole('radio', { name: '1.23e6' }).click();
+  await expect(page.locator('.coins-value')).toHaveText(/^1\.5\de6$/);
+  expect(await page.evaluate(() => localStorage.getItem('repair-shop-tycoon.numbers'))).toBe('scientific');
+
+  const music = settings.locator('.settings-row', { hasText: 'Music' }).getByRole('button');
+  await expect(music).toHaveText('On');
+  await music.click();
+  await expect(music).toHaveText('Off');
+  expect(await page.evaluate(() => localStorage.getItem('repair-shop-tycoon.music'))).toBe('0');
+
+  const earned = await page.evaluate(() => Object.values((window as any).__game.state.achievements).filter(Boolean).length);
+  expect(earned).toBeGreaterThan(0);
+  await settings.getByRole('button', { name: `★ Achievements (${earned}/${economy.achievements.length})` }).click();
+  const sheet = page.locator('.modal-card.achievements');
+  await expect(sheet).toContainText(`${earned} of ${economy.achievements.length} earned`);
+  await expect(sheet.locator('.achievement.done')).toHaveCount(earned);
+  await expect(sheet.locator('.achievement', { hasText: 'Open for business' })).toHaveClass(/done/);
+  await expect(sheet.locator('.achievement', { hasText: 'Steady hands' })).toContainText('0 / 100');
+});
+
+test('the first hand repair earns "First fix", announced after the close-up', async ({ page }) => {
+  await openGame(page);
+  await page.evaluate(() => ((window as any).__game.random = () => 0.99)); // no parts: only the achievement
+  await startHandRepair(page);
+  await finishHandRepair(page);
+  await page.waitForFunction(() => !(window as any).__closeup.isOpen, undefined, { timeout: 10_000 });
+  await expect(page.locator('.toast')).toContainText('First fix!');
+  expect(await page.evaluate(() => (window as any).__game.state.achievements['first-fix'])).toBe(true);
+});

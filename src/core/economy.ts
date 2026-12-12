@@ -2,6 +2,7 @@
  * Economy formulas from docs/economy.md. Pure functions; every number comes from the config.
  */
 import { economy, getDevice, getLocation, type DeviceConfig, type EconomyConfig } from './config';
+import { achievementMultiplier } from './achievements';
 import { getDeviceState, type GameState } from './state';
 
 // ---------- technician costs ----------
@@ -9,7 +10,7 @@ import { getDeviceState, type GameState } from './state';
 /** Cost of buying `k` technicians when `owned` are already owned. bulkCost(n, k) = base * g^n * (g^k - 1) / (g - 1). */
 export function bulkCost(baseCost: number, growth: number, owned: number, k: number): number {
   if (k <= 0) return 0;
-  // Exact for a single purchase (the closed form drifts: 15 at growth 1.2 gave 14.999…, shown as "14").
+  // Exact for a single purchase (the closed form drifts: 15 at growth 1.2 gave 14.999â€¦, shown as "14").
   if (k === 1) return nextCost(baseCost, growth, owned);
   return (baseCost * growth ** owned * (growth ** k - 1)) / (growth - 1);
 }
@@ -115,6 +116,7 @@ export function deviceIncomePerSecond(
     gadgetMultiplier(state, deviceId, config) *
     managerMultiplier(state, d.location, config) *
     reputationMultiplier(state.reputation, config) *
+    achievementMultiplier(state, config) *
     boost
   );
 }
@@ -153,7 +155,8 @@ export function manualRepairPayout(state: GameState, deviceId: string, config: E
     toolMultiplier(state, config) *
     gadgetMultiplier(state, deviceId, config) *
     managerMultiplier(state, d.location, config) *
-    reputationMultiplier(state.reputation, config)
+    reputationMultiplier(state.reputation, config) *
+    achievementMultiplier(state, config)
   );
 }
 

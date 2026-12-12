@@ -25,6 +25,7 @@ import {
   type ShopFlow,
 } from './shopFlow';
 import { createInitialState, type GameState } from './state';
+import { claimAchievements } from './achievements';
 import { sellToChain } from './prestige';
 import { stepFixed, tick, TICK_SECONDS } from './tick';
 import { addParts, autoTapDevice, countFinds, craftGadget, rollHandSalvage, type SalvageFind } from './workshop';
@@ -37,7 +38,9 @@ export type GameEvent =
   /** Parts found: by a hand repair (`hand`) or set aside by a technician's bench (`bench`). */
   | { type: 'salvaged'; source: 'hand' | 'bench'; finds: SalvageFind[] }
   /** Sold to a chain: a new run started with `gained` more reputation. */
-  | { type: 'sold'; gained: number; reputation: number };
+  | { type: 'sold'; gained: number; reputation: number }
+  /** An achievement was just earned (its permanent bonus now applies). */
+  | { type: 'achievement'; id: string };
 
 export type Purchase = 'technicians' | 'device' | 'location' | 'tool' | 'manager' | 'gadget';
 
@@ -60,8 +63,17 @@ export class Game {
     private readonly config: EconomyConfig = economy,
     private readonly random: () => number = Math.random,
   ) {
-    this.state = state;
+    // Achievements already deserved (an old save, or one from before they existed) are awarded quietly.
+    this.state = claimAchievements(state, config).state;
     this.flow = createShopFlow(config);
+  }
+
+  /** Award newly met achievements and announce each one. */
+  private checkAchievements(): void {
+    const r = claimAchievements(this.state, this.config);
+    if (r.earned.length === 0) return;
+    this.state = r.state;
+    for (const id of r.earned) this.emit({ type: 'achievement', id });
   }
 
   on(listener: (e: GameEvent) => void): () => void {
@@ -87,6 +99,7 @@ export class Game {
     this.accumulator = r.accumulator;
     if (r.finds.length > 0) this.emit({ type: 'salvaged', source: 'bench', finds: r.finds });
     if (r.steps > 0) {
+      this.checkAchievements();
       const dt = r.steps * TICK_SECONDS;
       this.flow = updateShopFlow(this.flow, dt, this.state, this.candidates(), this.random);
       if (this.boost) {
@@ -178,6 +191,7 @@ export class Game {
     this.accumulator = 0;
     this.flow = createShopFlow(this.config);
     this.emit({ type: 'sold', gained: next.reputation - before, reputation: next.reputation });
+    this.checkAchievements();
     return true;
   }
 
@@ -190,6 +204,7 @@ export class Game {
     if (next === this.state) return false;
     this.state = next;
     this.emit({ type: 'bought', what, id });
+    this.checkAchievements();
     return true;
   }
 
@@ -197,6 +212,7 @@ export class Game {
   addOffline(result: OfflineResult): void {
     this.state = applyOffline(this.state, result, this.config);
     this.emit({ type: 'offline', result });
+    this.checkAchievements();
   }
 
   /** Debug only: jump ahead in time using the same tick as normal play. */
@@ -233,6 +249,7 @@ export class Game {
         this.state = addParts(this.state, countFinds(finds));
         this.emit({ type: 'salvaged', source: 'hand', finds });
       }
+      this.checkAchievements();
     }
     return result;
   }

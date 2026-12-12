@@ -5,7 +5,8 @@
  *   income bonus = reputation × incomeBonusPerPoint       (applied in economy.ts)
  *
  * Selling starts a new run at the kitchen table. Kept: reputation, all-time earnings, the sales
- * count, gadgets and parts. Reset: coins, shops, technicians, managers, tools, bench progress.
+ * count, hand repairs, achievements, gadgets and parts. Reset: coins, shops, technicians,
+ * managers, tools, bench progress.
  */
 import { economy, type EconomyConfig } from './config';
 import { createInitialState, type GameState } from './state';
@@ -55,6 +56,8 @@ export function sellToChain(state: GameState, config: EconomyConfig = economy): 
     reputation: state.reputation + pendingReputation(state, config),
     totalEarnings: state.totalEarnings,
     timesSold: state.timesSold + 1,
+    handRepairs: state.handRepairs,
+    achievements: { ...fresh.achievements, ...state.achievements },
     parts: { ...fresh.parts, ...state.parts },
     gadgets: { ...fresh.gadgets, ...state.gadgets },
   };
