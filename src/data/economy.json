@@ -64,7 +64,7 @@
   ],
   "locations": [
     { "id": "kitchen-table", "name": "Kitchen table", "unlockCost": 0, "benches": 1 },
-    { "id": "storefront", "name": "Storefront", "unlockCost": 500000, "benches": 3 },
+    { "id": "storefront", "name": "Storefront", "unlockCost": 1000000, "benches": 3 },
     { "id": "mall-kiosk", "name": "Mall kiosk", "unlockCost": 25000000, "benches": 2, "_note": "v1 stretch; second location that earns on its own" }
   ],
   "managers": {

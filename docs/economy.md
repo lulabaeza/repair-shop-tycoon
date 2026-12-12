@@ -74,7 +74,7 @@ Write `scripts/simulate.ts`: a headless simulation that plays the game with a si
 
 ## Placeholders still to tune
 
-- Storefront unlock cost (500,000) and mall kiosk (25,000,000)
+- Storefront unlock cost (1,000,000, tuned once with the simulation) and mall kiosk (25,000,000)
 - Manager costs
 - Tool upgrades and crafted-gadget bonuses
 - Salvage drop rates (suggest: 10% chance of a common part per repair, 1% rare)

@@ -1,0 +1,68 @@
+/**
+ * Player actions. Each returns a new state, or the *same* state object when the action
+ * can't happen (locked, can't afford, bad amount). Nothing bad ever happens on a wrong action.
+ */
+import { economy, type EconomyConfig } from './config';
+import {
+  canUnlockDevice,
+  deviceUnlockCost,
+  locationUnlockCost,
+  manualRepairPayout,
+  maxAffordableTechnicians,
+  technicianCost,
+} from './economy';
+import { getDeviceState, getLocationState, type GameState } from './state';
+
+/** Add earned coins (counts toward lifetime earnings). */
+export function earn(state: GameState, amount: number): GameState {
+  if (!(amount > 0)) return state;
+  return { ...state, coins: state.coins + amount, lifetimeEarnings: state.lifetimeEarnings + amount };
+}
+
+function spend(state: GameState, cost: number): GameState {
+  // Guard tiny float drift so "exactly enough" never leaves -0.0000001 coins.
+  return { ...state, coins: Math.max(0, state.coins - cost) };
+}
+
+export type BuyAmount = number | 'max';
+
+/** Hire technicians for an unlocked device. `amount` is a count (1, 10, …) or 'max'. */
+export function buyTechnicians(
+  state: GameState,
+  deviceId: string,
+  amount: BuyAmount,
+  config: EconomyConfig = economy,
+): GameState {
+  const ds = getDeviceState(state, deviceId);
+  if (!ds.unlocked) return state;
+  const k = amount === 'max' ? maxAffordableTechnicians(deviceId, ds.technicians, state.coins, config) : amount;
+  if (!Number.isInteger(k) || k <= 0) return state;
+  const cost = technicianCost(deviceId, ds.technicians, k, config);
+  if (cost > state.coins) return state;
+  const next = spend(state, cost);
+  return { ...next, devices: { ...next.devices, [deviceId]: { ...ds, technicians: ds.technicians + k } } };
+}
+
+export function unlockDevice(state: GameState, deviceId: string, config: EconomyConfig = economy): GameState {
+  if (!canUnlockDevice(state, deviceId, config)) return state;
+  const cost = deviceUnlockCost(deviceId, config);
+  if (cost > state.coins) return state;
+  const next = spend(state, cost);
+  const ds = getDeviceState(next, deviceId);
+  return { ...next, devices: { ...next.devices, [deviceId]: { ...ds, unlocked: true } } };
+}
+
+export function unlockLocation(state: GameState, locationId: string, config: EconomyConfig = economy): GameState {
+  const ls = getLocationState(state, locationId);
+  if (ls.unlocked) return state;
+  const cost = locationUnlockCost(locationId, config);
+  if (cost > state.coins) return state;
+  const next = spend(state, cost);
+  return { ...next, locations: { ...next.locations, [locationId]: { ...ls, unlocked: true } } };
+}
+
+/** The player finished a hand repair of this device: pay out. Does nothing for a locked device. */
+export function completeManualRepair(state: GameState, deviceId: string, config: EconomyConfig = economy): GameState {
+  if (!getDeviceState(state, deviceId).unlocked) return state;
+  return earn(state, manualRepairPayout(state, deviceId, config));
+}
