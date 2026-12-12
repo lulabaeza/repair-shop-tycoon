@@ -73,8 +73,13 @@ and `docs/decisions.md`. Keep this file short; add a rule when a mistake was mad
 
 ## Status
 
-M9 code done (installable offline app, music, settings, achievements) and checked in the browser at
-390×844. Still to do for M9: deploy to a static host and share the link.
+M9 done: installable offline app, music, settings, achievements. Live at
+https://lulabaeza.github.io/repair-shop-tycoon/ (GitHub Pages; every push to `master` runs the unit
+tests, builds and publishes). Still to confirm by people: installing on a real Android and iPhone,
+and how the music sounds.
+
+- The `github-pages` environment only lets `master` deploy (it was created while another branch was
+  the default; fixed in the repo's environment settings).
 
 - `npm run e2e` also builds the game and runs `tests/e2e/pwa.spec.ts` against `vite preview` on :4173
   (project "installed-app"): the service worker only exists in a production build.
