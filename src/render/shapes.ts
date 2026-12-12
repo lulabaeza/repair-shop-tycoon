@@ -109,3 +109,70 @@ export function makeFloor(width: number, top: number, bottom: number): Graphics 
   g.rect(0, top - 6, width, 8).fill(palette.woodDark);
   return g;
 }
+
+/** A friendly faceless-ish customer. Origin: between the feet. `color` is the jumper. */
+export function makeCustomer(s: number, color: number): Container {
+  const c = new Container();
+  c.addChild(groundShadow(s * 0.5, s * 0.07));
+  const legs = new Graphics();
+  legs.roundRect(-s * 0.12, -s * 0.24, s * 0.09, s * 0.24, s * 0.04).fill(palette.deviceDark);
+  legs.roundRect(s * 0.03, -s * 0.24, s * 0.09, s * 0.24, s * 0.04).fill(palette.deviceDark);
+  c.addChild(legs);
+  c.addChild(new Graphics().roundRect(-s * 0.2, -s * 0.72, s * 0.4, s * 0.52, s * 0.16).fill(color));
+  const head = new Graphics();
+  head.circle(0, -s * 0.86, s * 0.15).fill(palette.lampWarm);
+  head.circle(-s * 0.05, -s * 0.88, s * 0.016).fill(palette.uiText);
+  head.circle(s * 0.05, -s * 0.88, s * 0.016).fill(palette.uiText);
+  // moveTo first: an arc otherwise continues from the last point and draws a stray line.
+  const smileR = s * 0.045;
+  head
+    .moveTo(Math.cos(0.15 * Math.PI) * smileR, -s * 0.85 + Math.sin(0.15 * Math.PI) * smileR)
+    .arc(0, -s * 0.85, smileR, 0.15 * Math.PI, 0.85 * Math.PI)
+    .stroke({ width: Math.max(1.5, s * 0.012), color: palette.uiText });
+  c.addChild(head);
+  return c;
+}
+
+/** Small phone for the shop scene, standing on the table. Origin: bottom-centre. */
+export function makeTablePhone(s: number, cracked: boolean): Container {
+  const c = new Container();
+  const w = s * 0.5;
+  const h = s;
+  const g = new Graphics();
+  g.roundRect(-w / 2, -h, w, h, w * 0.2).fill(palette.deviceDark);
+  g.roundRect(-w / 2 + w * 0.12, -h + w * 0.18, w * 0.76, h - w * 0.36, w * 0.08).fill(cracked ? palette.deviceBlueGray : palette.screenMint);
+  if (cracked) {
+    const ix = w * 0.1;
+    const iy = -h * 0.6;
+    const stroke = { width: Math.max(1, s * 0.03), color: palette.uiPanel, alpha: 0.85 };
+    g.moveTo(ix, iy).lineTo(ix - w * 0.3, iy - h * 0.2).stroke(stroke);
+    g.moveTo(ix, iy).lineTo(ix + w * 0.25, iy + h * 0.25).stroke(stroke);
+    g.moveTo(ix, iy).lineTo(ix - w * 0.2, iy + h * 0.3).stroke(stroke);
+  }
+  c.addChild(g);
+  return c;
+}
+
+/** Speech-bubble style hint ("Tap to repair"). Origin: tip of the bubble's tail. */
+export function makeBubble(label: Container, padX: number, padY: number): Container {
+  const c = new Container();
+  const w = label.width + padX * 2;
+  const h = label.height + padY * 2;
+  const tail = Math.max(6, h * 0.22);
+  const g = new Graphics();
+  g.roundRect(-w / 2, -h - tail, w, h, Math.min(16, h / 2)).fill(palette.uiPanel);
+  g.poly([-tail, -tail - 1, tail, -tail - 1, 0, 0]).fill(palette.uiPanel);
+  c.addChild(g);
+  label.position.set(-label.width / 2, -h - tail + padY);
+  c.addChild(label);
+  return c;
+}
+
+/** A coin, centred. */
+export function makeCoin(r: number): Graphics {
+  const g = new Graphics();
+  g.circle(0, 0, r).fill(palette.coin);
+  g.circle(0, 0, r * 0.62).fill({ color: palette.coinText, alpha: 0.18 });
+  g.roundRect(-r * 0.12, -r * 0.38, r * 0.24, r * 0.76, r * 0.12).fill({ color: palette.coinText, alpha: 0.35 });
+  return g;
+}

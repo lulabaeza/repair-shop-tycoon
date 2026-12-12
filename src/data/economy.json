@@ -79,6 +79,10 @@
     "incomeBonusPerPoint": 0.02,
     "minimumReputationToOffer": 1
   },
+  "manualRepair": {
+    "_note": "Hand repairs in the close-up. A repair is paced by the player's taps; payout comes from the device.",
+    "customerArrivalSeconds": 1.2
+  },
   "pacingTargets": {
     "firstUpgradeSeconds": 30,
     "firstTechnicianMinutes": 3,

@@ -60,6 +60,8 @@ describe('economy.json loader', () => {
       ['offline max below base cap', (j) => (j.global.offlineCapHoursMax = 4), /offlineCapHoursMax must be >= 8/],
       ['missing manager cost', (j) => delete j.managers.costPerLocation.storefront, /costPerLocation\.storefront/],
       ['manager for unknown location', (j) => (j.managers.costPerLocation.moon = 1), /unknown location "moon"/],
+      ['missing manualRepair', (j) => delete j.manualRepair, /manualRepair must be an object/],
+      ['negative customer pause', (j) => (j.manualRepair.customerArrivalSeconds = -1), /customerArrivalSeconds must be >= 0/],
       ['bad pacing range', (j) => (j.pacingTargets.storefrontMinutes = [45, 30]), /storefrontMinutes\[1\] must be >= 45/],
     ];
 

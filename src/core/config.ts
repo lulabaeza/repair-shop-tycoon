@@ -45,6 +45,11 @@ export interface PrestigeConfig {
   minimumReputationToOffer: number;
 }
 
+export interface ManualRepairConfig {
+  /** Pause after a customer leaves before the next one walks in. */
+  customerArrivalSeconds: number;
+}
+
 export interface PacingTargets {
   firstUpgradeSeconds: number;
   firstTechnicianMinutes: number;
@@ -60,6 +65,7 @@ export interface EconomyConfig {
   locations: LocationConfig[];
   managers: ManagersConfig;
   prestige: PrestigeConfig;
+  manualRepair: ManualRepairConfig;
   pacingTargets: PacingTargets;
 }
 
@@ -216,6 +222,12 @@ function parsePrestige(v: unknown): PrestigeConfig {
   };
 }
 
+function parseManualRepair(v: unknown): ManualRepairConfig {
+  const p = 'manualRepair';
+  const o = obj(v, p);
+  return { customerArrivalSeconds: num(o, 'customerArrivalSeconds', p, { min: 0, max: 60 }) };
+}
+
 function parsePacing(v: unknown): PacingTargets {
   const p = 'pacingTargets';
   const o = obj(v, p);
@@ -251,6 +263,7 @@ export function parseEconomy(raw: unknown): EconomyConfig {
     locations,
     managers: parseManagers(root['managers'], locationIds),
     prestige: parsePrestige(root['prestige']),
+    manualRepair: parseManualRepair(root['manualRepair']),
     pacingTargets: parsePacing(root['pacingTargets']),
   };
 }
