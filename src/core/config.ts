@@ -9,6 +9,8 @@ export interface GlobalConfig {
   milestoneThresholds: number[];
   milestoneSpeedMultiplier: number;
   manualTapBoostMultiplier: number;
+  /** How long one tap on a technician's bench keeps the boost going. */
+  boostSecondsPerTap: number;
   offlineCapHours: number;
   offlineCapHoursMax: number;
   offlineEfficiency: number;
@@ -30,6 +32,14 @@ export interface LocationConfig {
   name: string;
   unlockCost: number;
   benches: number;
+}
+
+/** Shop-wide tool: bought once, multiplies all income (technicians and hand repairs). */
+export interface ToolConfig {
+  id: string;
+  name: string;
+  cost: number;
+  multiplier: number;
 }
 
 export interface ManagersConfig {
@@ -63,6 +73,7 @@ export interface EconomyConfig {
   global: GlobalConfig;
   devices: DeviceConfig[];
   locations: LocationConfig[];
+  tools: ToolConfig[];
   managers: ManagersConfig;
   prestige: PrestigeConfig;
   manualRepair: ManualRepairConfig;
@@ -156,6 +167,7 @@ function parseGlobal(v: unknown): GlobalConfig {
     milestoneThresholds: thresholds,
     milestoneSpeedMultiplier: num(o, 'milestoneSpeedMultiplier', p, { min: 1 }),
     manualTapBoostMultiplier: num(o, 'manualTapBoostMultiplier', p, { min: 1 }),
+    boostSecondsPerTap: num(o, 'boostSecondsPerTap', p, { gt: 0, max: 10 }),
     offlineCapHours,
     offlineCapHoursMax: num(o, 'offlineCapHoursMax', p, { min: offlineCapHours }),
     offlineEfficiency: num(o, 'offlineEfficiency', p, { min: 0, max: 1 }),
@@ -192,6 +204,17 @@ function parseDevice(v: unknown, i: number, locationIds: Set<string>): DeviceCon
     technicianBaseCost: num(o, 'technicianBaseCost', p, { gt: 0 }),
     location,
     repairSteps: steps,
+  };
+}
+
+function parseTool(v: unknown, i: number): ToolConfig {
+  const p = `tools[${i}]`;
+  const o = obj(v, p);
+  return {
+    id: str(o, 'id', p),
+    name: str(o, 'name', p),
+    cost: num(o, 'cost', p, { gt: 0 }),
+    multiplier: num(o, 'multiplier', p, { gt: 1 }),
   };
 }
 
@@ -240,6 +263,12 @@ function parsePacing(v: unknown): PacingTargets {
   };
 }
 
+function parseTools(v: unknown): ToolConfig[] {
+  const tools = arr(v, 'tools').map(parseTool);
+  uniqueIds(tools, 'tools');
+  return tools;
+}
+
 /**
  * Validate raw JSON and return a typed config. Throws EconomyConfigError with the
  * offending path on any problem. Unknown keys (e.g. "_comment", "_note") are ignored.
@@ -261,6 +290,7 @@ export function parseEconomy(raw: unknown): EconomyConfig {
     global: parseGlobal(root['global']),
     devices,
     locations,
+    tools: parseTools(root['tools']),
     managers: parseManagers(root['managers'], locationIds),
     prestige: parsePrestige(root['prestige']),
     manualRepair: parseManualRepair(root['manualRepair']),
@@ -275,6 +305,12 @@ export function getDevice(id: string, config: EconomyConfig = economy): DeviceCo
   const d = config.devices.find((x) => x.id === id);
   if (!d) throw new Error(`Unknown device "${id}"`);
   return d;
+}
+
+export function getTool(id: string, config: EconomyConfig = economy): ToolConfig {
+  const t = config.tools.find((x) => x.id === id);
+  if (!t) throw new Error(`Unknown tool "${id}"`);
+  return t;
 }
 
 export function getLocation(id: string, config: EconomyConfig = economy): LocationConfig {

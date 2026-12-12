@@ -176,3 +176,86 @@ export function makeCoin(r: number): Graphics {
   g.roundRect(-r * 0.12, -r * 0.38, r * 0.24, r * 0.76, r * 0.12).fill({ color: palette.coinText, alpha: 0.35 });
   return g;
 }
+
+/**
+ * Small device for the shop scene (on a table, a counter, or in a customer's hand).
+ * Origin: bottom-centre. `s` is roughly the device's height for a phone.
+ */
+export function makeMiniDevice(deviceId: string, s: number, broken: boolean): Container {
+  if (deviceId === 'smartphone') return makeTablePhone(s, broken);
+  const c = new Container();
+  const g = new Graphics();
+  const screen = broken ? palette.deviceBlueGray : palette.screenMint;
+  const crack = { width: Math.max(1, s * 0.03), color: palette.uiPanel, alpha: 0.85 };
+  switch (deviceId) {
+    case 'tablet': {
+      const w = s * 0.95;
+      const h = s * 0.75;
+      g.roundRect(-w / 2, -h, w, h, s * 0.1).fill(palette.deviceDark);
+      g.roundRect(-w / 2 + s * 0.08, -h + s * 0.08, w - s * 0.16, h - s * 0.16, s * 0.05).fill(screen);
+      if (broken) g.roundRect(w * 0.1, -h * 0.55, w * 0.22, h * 0.32, 3).fill({ color: palette.terracotta, alpha: 0.9 });
+      break;
+    }
+    case 'flip-phone': {
+      const w = s * 0.42;
+      g.roundRect(-w / 2, -s, w, s * 0.5, w * 0.2).fill(palette.deviceDark);
+      g.roundRect(-w / 2 + w * 0.15, -s + w * 0.15, w * 0.7, s * 0.3, w * 0.08).fill(screen);
+      g.roundRect(-w / 2, -s * 0.48, w, s * 0.48, w * 0.2).fill(palette.lilac);
+      for (let r = 0; r < 3; r++) g.roundRect(-w * 0.3, -s * 0.4 + r * s * 0.11, w * 0.6, s * 0.07, 2).fill(palette.uiPanel);
+      if (broken) g.moveTo(-w * 0.3, -s * 0.3).lineTo(w * 0.2, -s * 0.12).stroke(crack);
+      break;
+    }
+    case 'laptop': {
+      const w = s * 1.2;
+      const h = s * 0.62;
+      g.roundRect(-w * 0.42, -h - s * 0.08, w * 0.84, h, s * 0.06).fill(palette.deviceDark);
+      g.roundRect(-w * 0.36, -h - s * 0.02, w * 0.72, h - s * 0.12, s * 0.04).fill(screen);
+      g.poly([-w / 2, 0, w / 2, 0, w * 0.42, -s * 0.1, -w * 0.42, -s * 0.1]).fill(palette.deviceBlueGray);
+      if (broken) {
+        for (let i = 0; i < 3; i++) g.circle(-w * 0.15 + i * w * 0.12, -h - s * 0.2 - i * s * 0.08, s * 0.05).fill({ color: palette.floor, alpha: 0.9 });
+      }
+      break;
+    }
+    case 'game-console': {
+      const w = s * 1.1;
+      const h = s * 0.5;
+      g.roundRect(-w * 0.32, -h, w * 0.64, h * 0.75, h * 0.3).fill(palette.deviceDark);
+      g.circle(-w * 0.32, -h * 0.4, h * 0.42).fill(palette.deviceDark);
+      g.circle(w * 0.32, -h * 0.4, h * 0.42).fill(palette.deviceDark);
+      g.circle(-w * 0.3, -h * 0.5, h * 0.16).fill(palette.deviceBlueGray);
+      g.circle(w * 0.27, -h * 0.58, h * 0.08).fill(palette.coin);
+      g.circle(w * 0.36, -h * 0.45, h * 0.08).fill(palette.terracotta);
+      g.circle(w * 0.18, -h * 0.45, h * 0.08).fill(palette.mint);
+      if (broken) g.moveTo(-w * 0.3, -h * 0.5).lineTo(-w * 0.46, -h * 0.9).stroke({ ...crack, color: palette.terracotta });
+      break;
+    }
+    default:
+      g.roundRect(-s * 0.3, -s, s * 0.6, s, s * 0.1).fill(palette.deviceDark);
+  }
+  c.addChild(g);
+  return c;
+}
+
+/** A technician: a customer-style figure with an apron. Origin: between the feet. */
+export function makeTechnician(s: number, color: number): Container {
+  const c = makeCustomer(s, color);
+  const apron = new Graphics();
+  apron.roundRect(-s * 0.15, -s * 0.6, s * 0.3, s * 0.38, s * 0.06).fill(palette.uiPanel);
+  apron.roundRect(-s * 0.08, -s * 0.48, s * 0.16, s * 0.08, s * 0.03).fill({ color: palette.woodDark, alpha: 0.5 });
+  c.addChild(apron);
+  return c;
+}
+
+/** The long repair counter along the back wall. Origin: top-left of the counter top. */
+export function makeCounter(w: number, h: number): Container {
+  const c = new Container();
+  const top = Math.max(10, h * 0.22);
+  c.addChild(new Graphics().roundRect(0, top * 0.6, w, h - top * 0.6, 8).fill(palette.woodDark));
+  const panels = new Graphics();
+  const n = Math.max(1, Math.round(w / 90));
+  const pw = w / n;
+  for (let i = 0; i < n; i++) panels.roundRect(i * pw + 8, top + 8, pw - 16, h - top - 16, 8).fill({ color: palette.wood, alpha: 0.45 });
+  c.addChild(panels);
+  c.addChild(new Graphics().roundRect(-4, 0, w + 8, top, top / 2).fill(palette.wood));
+  return c;
+}

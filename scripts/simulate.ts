@@ -63,6 +63,9 @@ for (const d of economy.devices) {
     sheet !== undefined ? verdictSheet(at(`device:${d.id}`), sheet) : '',
   ]);
 }
+for (const t of economy.tools) {
+  rows.push([`${t.name} bought`, show(at(`tool:${t.id}`)), '-', '']);
+}
 const [sfLo, sfHi] = targets.storefrontMinutes;
 rows.push(['Storefront opened', show(at('location:storefront')), `${sfLo}-${sfHi}m`, verdictRange(at('location:storefront'), sfLo * 60, sfHi * 60)]);
 rows.push(['Mall kiosk cost earned (lifetime)', show(at('earned:mall-kiosk')), '-', 'info: no devices there until M6']);

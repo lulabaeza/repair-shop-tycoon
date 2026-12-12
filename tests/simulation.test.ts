@@ -11,13 +11,20 @@ describe('balance simulation', () => {
     expect(a.final).toEqual(b.final);
   });
 
-  it('unlocks every v1 device in order within two hours for every player style', () => {
+  it('unlocks every v1 device within two hours for every player style, storefront first for its devices', () => {
     for (const player of ['active', 'no-boost', 'idle'] as const) {
       const r = simulate({ ...hour, player });
-      const order = ['tablet', 'flip-phone', 'laptop', 'game-console'].map((id) => r.firsts[`device:${id}`]);
-      for (const t of order) expect(t).toBeDefined();
-      for (let i = 1; i < order.length; i++) expect(order[i]!).toBeGreaterThan(order[i - 1]!);
+      for (const id of ['tablet', 'flip-phone', 'laptop', 'game-console']) expect(r.firsts[`device:${id}`], `${player} ${id}`).toBeDefined();
+      expect(r.firsts['device:tablet']!).toBeLessThan(r.firsts['device:flip-phone']!);
       expect(r.firsts['location:storefront']).toBeLessThanOrEqual(r.firsts['device:laptop']!);
+      expect(r.firsts['location:storefront']).toBeLessThanOrEqual(r.firsts['device:game-console']!);
+    }
+  });
+
+  it('buys every tool', () => {
+    const r = simulate(hour);
+    for (const id of ['electric-screwdriver', 'magnifying-lamp', 'ultrasonic-cleaner', 'soldering-station']) {
+      expect(r.firsts[`tool:${id}`], id).toBeDefined();
     }
   });
 

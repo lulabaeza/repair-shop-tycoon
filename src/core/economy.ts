@@ -67,6 +67,13 @@ export function nextMilestone(count: number, config: EconomyConfig = economy): n
 
 // ---------- income ----------
 
+/** Product of all owned tools' multipliers (1 with none). */
+export function toolMultiplier(state: GameState, config: EconomyConfig = economy): number {
+  let m = 1;
+  for (const t of config.tools) if (state.tools[t.id]) m *= t.multiplier;
+  return m;
+}
+
 export function reputationMultiplier(reputation: number, config: EconomyConfig = economy): number {
   return 1 + reputation * config.prestige.incomeBonusPerPoint;
 }
@@ -86,6 +93,7 @@ export function deviceIncomePerSecond(
     (d.payout / d.repairTimeSeconds) *
     ds.technicians *
     milestoneMultiplier(ds.technicians, config) *
+    toolMultiplier(state, config) *
     reputationMultiplier(state.reputation, config) *
     boost
   );
@@ -104,9 +112,22 @@ export function totalIncomePerSecond(
   return total;
 }
 
-/** Coins from one hand-done repair of this device. */
+/** Coins from one hand-done repair of this device. Tools help hand repairs too. */
 export function manualRepairPayout(state: GameState, deviceId: string, config: EconomyConfig = economy): number {
-  return getDevice(deviceId, config).payout * reputationMultiplier(state.reputation, config);
+  return getDevice(deviceId, config).payout * toolMultiplier(state, config) * reputationMultiplier(state.reputation, config);
+}
+
+/** Seconds for one technician repair cycle on this device (for visuals): faster with milestones, tools and boost. */
+export function technicianCycleSeconds(
+  state: GameState,
+  deviceId: string,
+  boosted = false,
+  config: EconomyConfig = economy,
+): number {
+  const d = getDevice(deviceId, config);
+  const ds = getDeviceState(state, deviceId);
+  const boost = boosted ? config.global.manualTapBoostMultiplier : 1;
+  return d.repairTimeSeconds / (milestoneMultiplier(ds.technicians, config) * toolMultiplier(state, config) * boost);
 }
 
 // ---------- unlock rules ----------

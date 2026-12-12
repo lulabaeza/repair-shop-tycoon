@@ -2,7 +2,7 @@
  * Player actions. Each returns a new state, or the *same* state object when the action
  * can't happen (locked, can't afford, bad amount). Nothing bad ever happens on a wrong action.
  */
-import { economy, type EconomyConfig } from './config';
+import { economy, getTool, type EconomyConfig } from './config';
 import {
   canUnlockDevice,
   deviceUnlockCost,
@@ -65,4 +65,12 @@ export function unlockLocation(state: GameState, locationId: string, config: Eco
 export function completeManualRepair(state: GameState, deviceId: string, config: EconomyConfig = economy): GameState {
   if (!getDeviceState(state, deviceId).unlocked) return state;
   return earn(state, manualRepairPayout(state, deviceId, config));
+}
+
+/** Buy a tool (once). */
+export function buyTool(state: GameState, toolId: string, config: EconomyConfig = economy): GameState {
+  const tool = getTool(toolId, config);
+  if (state.tools[toolId] || tool.cost > state.coins) return state;
+  const next = spend(state, tool.cost);
+  return { ...next, tools: { ...next.tools, [toolId]: true } };
 }

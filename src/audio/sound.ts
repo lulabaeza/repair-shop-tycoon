@@ -3,7 +3,7 @@
  * to download. Tactile repair sounds are the priority; the coin is soft and never shrill.
  */
 
-export type SoundName = 'click' | 'pop' | 'snap' | 'whoosh' | 'chime' | 'coin' | 'tock';
+export type SoundName = 'click' | 'pop' | 'snap' | 'whoosh' | 'chime' | 'coin' | 'tock' | 'buy' | 'unlock' | 'boost';
 
 interface ToneOpts {
   type?: OscillatorType;
@@ -194,6 +194,20 @@ export class SoundManager {
       }
       case 'tock': // neutral, soft: "that's not it" without being negative
         this.tone(t, 320, 0.07, { type: 'sine', gain: 0.12, endFreq: 240 });
+        break;
+      case 'buy': // purchase: a bright two-note "ka-ching"
+        this.noise(t, 0.03, { filter: 'highpass', freq: 3000, gain: 0.2 });
+        this.tone(t, 1046.5, 0.12, { type: 'triangle', gain: 0.16 });
+        this.tone(t + 0.07, 1568, 0.22, { type: 'sine', gain: 0.14 });
+        break;
+      case 'unlock': {
+        // A bigger moment: rising major arpeggio (C5 E5 G5 C6 E6).
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+        notes.forEach((f, i) => this.tone(t + i * 0.07, f, 0.7, { type: 'sine', gain: 0.18, attack: 0.008 }));
+        break;
+      }
+      case 'boost': // tapping a technician's bench: a quick soft blip
+        this.tone(t, 880, 0.06, { type: 'sine', gain: 0.12, endFreq: 1320 });
         break;
     }
   }

@@ -4,7 +4,7 @@
 
 const SHOW_MS = 5000;
 
-export function showToast(app: HTMLElement, text: string): void {
+export function showToast(app: HTMLElement, text: string, ms = SHOW_MS): void {
   const toast = document.createElement('button');
   toast.type = 'button';
   toast.className = 'toast';
@@ -20,7 +20,7 @@ export function showToast(app: HTMLElement, text: string): void {
     setTimeout(() => toast.remove(), 300);
   };
   toast.addEventListener('click', hide);
-  setTimeout(hide, SHOW_MS);
+  setTimeout(hide, ms);
 }
 
 /** iPhone/iPad (iPadOS reports itself as a Mac, so also check for touch). */

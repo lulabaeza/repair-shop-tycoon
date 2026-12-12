@@ -26,6 +26,8 @@ export interface GameState {
   reputation: number;
   devices: Record<string, DeviceState>;
   locations: Record<string, LocationState>;
+  /** Tools owned (bought once). */
+  tools: Record<string, boolean>;
 }
 
 export function createInitialState(config: EconomyConfig = economy): GameState {
@@ -33,6 +35,8 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
   for (const d of config.devices) devices[d.id] = { unlocked: d.unlockCost === 0, technicians: 0 };
   const locations: Record<string, LocationState> = {};
   for (const l of config.locations) locations[l.id] = { unlocked: l.unlockCost === 0 };
+  const tools: Record<string, boolean> = {};
+  for (const t of config.tools) tools[t.id] = false;
   return {
     saveVersion: SAVE_VERSION,
     coins: 0,
@@ -41,6 +45,7 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
     reputation: 0,
     devices,
     locations,
+    tools,
   };
 }
 

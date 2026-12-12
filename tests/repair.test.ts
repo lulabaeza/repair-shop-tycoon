@@ -9,7 +9,7 @@ import {
   tapTarget,
   type RepairSession,
 } from '../src/core/repair';
-import { DEVICE_CONTENT, REPAIR_STEPS } from '../src/data/devices';
+import { DEVICE_CONTENT, REPAIR_STEPS, TOOL_CONTENT } from '../src/data/devices';
 
 function tapAll(session: RepairSession, targets: string[]) {
   let s = session;
@@ -97,5 +97,20 @@ describe('repair session', () => {
       }
       expect(last, d.id).toBe('repair-done');
     }
+  });
+});
+
+describe('device and tool content (M4)', () => {
+  it('every device has close-up art and a colour/blurb for the panel', () => {
+    for (const d of economy.devices) {
+      const c = DEVICE_CONTENT[d.id]!;
+      expect(c.closeupReady, d.id).toBe(true);
+      expect(c.color).toMatch(/^#[0-9A-F]{6}$/i);
+      expect(c.blurb.length).toBeGreaterThan(0);
+    }
+  });
+
+  it('every tool has a description', () => {
+    for (const t of economy.tools) expect(TOOL_CONTENT[t.id]?.blurb, t.id).toBeTruthy();
   });
 });

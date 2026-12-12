@@ -80,7 +80,14 @@ export class Tweener {
       tw.elapsed += dtMs;
       if (tw.elapsed < tw.delay) continue;
       const raw = Math.min(1, (tw.elapsed - tw.delay) / tw.duration);
-      tw.update(tw.ease(raw));
+      try {
+        tw.update(tw.ease(raw));
+      } catch (err) {
+        // One broken animation (e.g. its sprite was destroyed) must never stall the game loop.
+        console.error('Tween dropped:', err);
+        done.push(tw);
+        continue;
+      }
       if (raw >= 1) done.push(tw);
     }
     if (done.length) {

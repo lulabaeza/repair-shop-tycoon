@@ -16,7 +16,7 @@
  *   Unlocking a device is bundled with its first technician (an unlock alone earns nothing),
  *   and a locked location is bundled with the device that needs it.
  */
-import { buyTechnicians, earn, unlockDevice, unlockLocation } from '../src/core/actions';
+import { buyTechnicians, buyTool, earn, unlockDevice, unlockLocation } from '../src/core/actions';
 import { economy, type EconomyConfig } from '../src/core/config';
 import {
   deviceIncomePerSecond,
@@ -105,6 +105,10 @@ function valueRate(s: GameState, player: PlayerStyle, config: EconomyConfig): nu
 
 function listOptions(s: GameState, config: EconomyConfig): Option[] {
   const options: Option[] = [];
+  for (const t of config.tools) {
+    if (s.tools[t.id]) continue;
+    options.push({ key: `tool:${t.id}`, label: `buy ${t.name}`, cost: t.cost, apply: (x) => buyTool(x, t.id, config) });
+  }
   for (const d of config.devices) {
     const ds = s.devices[d.id]!;
     if (ds.unlocked) {
@@ -228,6 +232,7 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
     purchases++;
 
     mark('first-purchase', `first purchase: ${best.option.label}`);
+    if (best.option.key.startsWith('tool:')) mark(best.option.key, best.option.label);
     if (best.option.key.startsWith('tech:') || best.option.key.startsWith('unlock:')) {
       mark('first-technician', 'first technician hired');
     }

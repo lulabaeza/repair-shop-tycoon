@@ -27,3 +27,14 @@
 - Synthesised Web Audio sounds (click, pop, snap, whoosh, chime, coin, tock), mute button, short vibration on Android. Audio unlocks on iPhone-safe gestures; one-time silent-mode hint on iPhone; `?debug` panel shows audio state on a phone.
 - One full-screen Pixi canvas with the HTML HUD on top: coin pill (top), next-goal card with progress bar (bottom).
 - Core: `repair.ts` (step state machine), `shopFlow.ts` (customer queue), `game.ts` (runtime); step content and customer lines in `src/data/devices.ts`; new `manualRepair.customerArrivalSeconds` in economy.json. 87 tests.
+
+## M4 — Technicians and upgrades (2026-12-12)
+
+- Upgrade panel (HTML): next-goal card, hire technicians ×1 / ×10 / Max, unlock devices, open the storefront, buy tools. Each device row shows technicians, income per second and a bar to the next ×2 speed milestone. Unaffordable buttons are faded and only give a soft "tock".
+- Shop scene redone: a back counter with a station per device. Technicians work with a progress bar and "+coins" pops; tapping a station gives that bench 2x speed for a second per tap. Hand repairs stay at the kitchen table in front, with device-specific icons.
+- All 5 devices have close-up repairs (smartphone, tablet, flip phone, laptop, game console), driven by step kinds and per-device art (`src/render/deviceArt.ts`). Resizing mid-repair keeps progress.
+- Tools (`tools` in economy.json): four one-time buys that multiply all income. Storefront now 1.5M. Balance logged in `docs/decisions.md`.
+- HUD shows income per second under the coin counter. New sounds: buy, unlock, boost.
+- Core: `buyTool`, `toolMultiplier`, `technicianCycleSeconds`, `nextGoal` (`src/core/goals.ts`), Game hire/unlock/tool/boost wrappers. Tests for all of them (101 total).
+- Debug panel: +1 min / +10 min / +1 h fast-forward. Tween errors can no longer freeze the game loop.
+- Not yet: saving (M5). Reloading the page starts over.

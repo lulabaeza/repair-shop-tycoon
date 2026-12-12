@@ -3,12 +3,13 @@
  * doing without desktop dev tools (e.g. why audio is silent on an iPhone).
  */
 import type { SoundManager } from '../audio/sound';
+import type { Game } from '../core/game';
 
 export function isDebugEnabled(): boolean {
   return new URLSearchParams(location.search).has('debug');
 }
 
-export function mountDebugPanel(sound: SoundManager): void {
+export function mountDebugPanel(sound: SoundManager, game: Game): void {
   const panel = document.createElement('div');
   panel.style.cssText = [
     'position:fixed',
@@ -41,6 +42,23 @@ export function mountDebugPanel(sound: SoundManager): void {
     sound.play('chime');
   });
   panel.appendChild(buttons);
+
+  // Fast-forward uses the normal tick, so it shows real pacing (testing only; not in normal play).
+  const time = document.createElement('div');
+  time.style.cssText = 'display:flex;gap:8px;margin-bottom:6px';
+  for (const [label, seconds] of [
+    ['+1 min', 60],
+    ['+10 min', 600],
+    ['+1 h', 3600],
+  ] as const) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = label;
+    b.style.cssText = 'min-height:44px;flex:1;border:0;border-radius:8px;font:inherit;font-weight:700';
+    b.addEventListener('click', () => game.debugAdvance(seconds));
+    time.appendChild(b);
+  }
+  panel.appendChild(time);
 
   const out = document.createElement('pre');
   out.style.cssText = 'margin:0;white-space:pre-wrap';

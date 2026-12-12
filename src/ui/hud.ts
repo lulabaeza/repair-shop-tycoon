@@ -1,11 +1,11 @@
 /**
- * HTML HUD: coin counter (top), mute button, and the "Next goal" panel (bottom).
+ * HTML HUD: coin counter with income per second, and the mute button (top).
  * Shows state; never owns it. Coins paid by a repair are held back from the counter
  * until the flying coins land on it.
  */
 import type { PointData } from 'pixi.js';
 import type { SoundManager } from '../audio/sound';
-import { economy } from '../core/config';
+import { totalIncomePerSecond } from '../core/economy';
 import { formatNumber } from '../core/format';
 import type { Game } from '../core/game';
 import type { CoinSink } from '../render/repairCloseup';
@@ -25,43 +25,30 @@ export class Hud implements CoinSink {
   private readonly coinIcon: HTMLElement;
   private readonly coinPill: HTMLElement;
   private readonly muteButton: HTMLButtonElement;
-  private readonly goalText: HTMLElement;
-  private readonly goalNumbers: HTMLElement;
-  private readonly goalBar: HTMLElement;
-  private last = { coins: '', goal: '', numbers: '', bar: '' };
+  private readonly rateValue: HTMLElement;
+  private last = { coins: '', rate: '' };
 
   constructor(
     private readonly app: HTMLElement,
     hud: HTMLElement,
-    panel: HTMLElement,
     private readonly game: Game,
     private readonly sound: SoundManager,
   ) {
     hud.innerHTML = `
       <div class="coin-pill" role="status" aria-label="Coins">
         <span class="coin" aria-hidden="true"></span>
-        <span class="coins-value">0</span>
+        <span class="coin-text">
+          <span class="coins-value">0</span>
+          <span class="rate-value"></span>
+        </span>
       </div>
       <button class="icon-btn" type="button" aria-label="Sound on" aria-pressed="true"></button>
-    `;
-    panel.innerHTML = `
-      <section class="card goal" aria-label="Next goal">
-        <div class="goal-row">
-          <span class="goal-label">Next goal</span>
-          <span class="goal-numbers"></span>
-        </div>
-        <span class="goal-text"></span>
-        <div class="goal-track" aria-hidden="true"><div class="goal-bar"></div></div>
-      </section>
-      <p class="hint">Tap the kitchen table when a customer is waiting.</p>
     `;
     this.coinPill = el(hud, '.coin-pill');
     this.coinsValue = el(hud, '.coins-value');
     this.coinIcon = el(hud, '.coin');
     this.muteButton = el<HTMLButtonElement>(hud, '.icon-btn');
-    this.goalText = el(panel, '.goal-text');
-    this.goalNumbers = el(panel, '.goal-numbers');
-    this.goalBar = el(panel, '.goal-bar');
+    this.rateValue = el(hud, '.rate-value');
 
     this.renderMute();
     this.muteButton.addEventListener('click', () => {
@@ -86,25 +73,13 @@ export class Hud implements CoinSink {
   }
 
   update(): void {
-    const coins = this.displayedCoins;
-    this.set('coins', this.coinsValue, formatNumber(coins));
-
-    const next = economy.devices.find((d) => d.unlockCost > 0 && !this.game.state.devices[d.id]?.unlocked);
-    if (next) {
-      this.set('goal', this.goalText, `Unlock the ${next.name.toLowerCase()}`);
-      this.set('numbers', this.goalNumbers, `${formatNumber(coins)} / ${formatNumber(next.unlockCost)}`);
-      const pct = `${Math.min(100, (coins / next.unlockCost) * 100).toFixed(1)}%`;
-      if (pct !== this.last.bar) {
-        this.last.bar = pct;
-        this.goalBar.style.width = pct;
-      }
-    } else {
-      this.set('goal', this.goalText, 'Every device unlocked!');
-      this.set('numbers', this.goalNumbers, '');
-    }
+    this.set('coins', this.coinsValue, formatNumber(this.displayedCoins));
+    const boosted = this.game.boost && this.game.boost.remaining > 0 ? this.game.boost.deviceId : null;
+    const rate = totalIncomePerSecond(this.game.state, boosted);
+    this.set('rate', this.rateValue, rate > 0 ? `+${formatNumber(rate, 1)}/s` : '');
   }
 
-  private set(key: 'coins' | 'goal' | 'numbers', node: HTMLElement, text: string): void {
+  private set(key: 'coins' | 'rate', node: HTMLElement, text: string): void {
     if (this.last[key] === text) return;
     this.last[key] = text;
     node.textContent = text;

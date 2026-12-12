@@ -3,7 +3,7 @@
  * from it and call its methods; they never own game state.
  */
 import { DEVICE_CONTENT } from '../data/devices';
-import { completeManualRepair } from './actions';
+import { buyTechnicians, buyTool, completeManualRepair, unlockDevice, unlockLocation, type BuyAmount } from './actions';
 import { economy, type EconomyConfig } from './config';
 import { startRepair, tapTarget, type RepairSession, type TapResult } from './repair';
 import {
@@ -15,9 +15,11 @@ import {
   type ShopFlow,
 } from './shopFlow';
 import { createInitialState, type GameState } from './state';
-import { stepFixed, TICK_SECONDS, type TickOptions } from './tick';
+import { stepFixed, tick, TICK_SECONDS } from './tick';
 
-export type GameEvent = { type: 'paid'; amount: number; deviceId: string };
+export type GameEvent =
+  | { type: 'paid'; amount: number; deviceId: string }
+  | { type: 'bought'; what: 'technicians' | 'device' | 'location' | 'tool'; id: string };
 
 /** Devices customers can bring right now: those with close-up art. */
 export const CLOSEUP_DEVICES: readonly string[] = Object.entries(DEVICE_CONTENT)
@@ -28,6 +30,8 @@ export class Game {
   state: GameState;
   flow: ShopFlow;
   session: RepairSession | null = null;
+  /** Technician bench being boosted by taps, and for how much longer (seconds). */
+  boost: { deviceId: string; remaining: number } | null = null;
   private accumulator = 0;
   private readonly listeners = new Set<(e: GameEvent) => void>();
 
@@ -50,13 +54,62 @@ export class Game {
   }
 
   /** Advance by real elapsed seconds (called once per display frame). */
-  frame(elapsedSeconds: number, options: TickOptions = {}): void {
-    const r = stepFixed(this.state, this.accumulator, elapsedSeconds, options, undefined, this.config);
+  frame(elapsedSeconds: number): void {
+    const boostedDeviceId = this.boost && this.boost.remaining > 0 ? this.boost.deviceId : null;
+    const r = stepFixed(this.state, this.accumulator, elapsedSeconds, { boostedDeviceId }, undefined, this.config);
     this.state = r.state;
     this.accumulator = r.accumulator;
     if (r.steps > 0) {
-      this.flow = updateShopFlow(this.flow, r.steps * TICK_SECONDS, this.state, CLOSEUP_DEVICES, this.random);
+      const dt = r.steps * TICK_SECONDS;
+      this.flow = updateShopFlow(this.flow, dt, this.state, CLOSEUP_DEVICES, this.random);
+      if (this.boost) {
+        this.boost.remaining -= dt;
+        if (this.boost.remaining <= 0) this.boost = null;
+      }
     }
+  }
+
+  /** Player tapped a technician's bench: 2x on that bench for a moment. Returns false if nobody works there. */
+  tapBench(deviceId: string): boolean {
+    const ds = this.state.devices[deviceId];
+    if (!ds?.unlocked || ds.technicians <= 0) return false;
+    this.boost = { deviceId, remaining: this.config.global.boostSecondsPerTap };
+    return true;
+  }
+
+  isBoosted(deviceId: string): boolean {
+    return this.boost !== null && this.boost.deviceId === deviceId && this.boost.remaining > 0;
+  }
+
+  // ---------- purchases: each returns true if it happened ----------
+
+  hire(deviceId: string, amount: BuyAmount): boolean {
+    return this.apply(buyTechnicians(this.state, deviceId, amount, this.config), 'technicians', deviceId);
+  }
+
+  unlockDevice(deviceId: string): boolean {
+    return this.apply(unlockDevice(this.state, deviceId, this.config), 'device', deviceId);
+  }
+
+  unlockLocation(locationId: string): boolean {
+    return this.apply(unlockLocation(this.state, locationId, this.config), 'location', locationId);
+  }
+
+  buyTool(toolId: string): boolean {
+    return this.apply(buyTool(this.state, toolId, this.config), 'tool', toolId);
+  }
+
+  private apply(next: GameState, what: 'technicians' | 'device' | 'location' | 'tool', id: string): boolean {
+    if (next === this.state) return false;
+    this.state = next;
+    this.emit({ type: 'bought', what, id });
+    return true;
+  }
+
+  /** Debug only: jump ahead in time using the same tick as normal play. */
+  debugAdvance(seconds: number): void {
+    this.state = tick(this.state, seconds, {}, this.config);
+    this.flow = updateShopFlow(this.flow, seconds, this.state, CLOSEUP_DEVICES, this.random);
   }
 
   /** Render interpolation factor (0..1) into the next tick. */

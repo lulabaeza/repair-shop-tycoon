@@ -13,6 +13,7 @@ import { ShopScene } from './render/shopScene';
 import { Tweener } from './render/tween';
 import { isDebugEnabled, mountDebugPanel } from './ui/debugPanel';
 import { Hud } from './ui/hud';
+import { UpgradePanel } from './ui/upgradePanel';
 import { maybeShowSilentModeHint } from './ui/toast';
 
 /** Share of the screen height used by the shop scene. Keep in sync with --scene-share in styles.css. */
@@ -35,8 +36,9 @@ async function start(): Promise<void> {
   const game = new Game();
   const sound = new SoundManager();
   sound.installUnlock();
-  if (isDebugEnabled()) mountDebugPanel(sound);
-  const hud = new Hud(appEl, requireEl('hud'), requireEl('panel'), game, sound);
+  if (isDebugEnabled()) mountDebugPanel(sound, game);
+  const hud = new Hud(appEl, requireEl('hud'), game, sound);
+  const panel = new UpgradePanel(appEl, requireEl('panel'), game, sound, () => hud.displayedCoins);
 
   const app = new Application();
   await app.init({
@@ -98,11 +100,12 @@ async function start(): Promise<void> {
     shop.update(dt);
     closeup.update(dt);
     hud.update();
+    panel.update();
   });
 
   if (import.meta.env.DEV) {
     // Handy in the browser console while developing: __game.state, __game.flow.
-    (window as unknown as { __game: Game }).__game = game;
+    Object.assign(window, { __game: game, __closeup: closeup });
   }
 }
 
