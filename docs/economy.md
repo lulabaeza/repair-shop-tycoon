@@ -115,3 +115,27 @@ income/s:     … × gadgetMultiplier(device)   (product of owned gadgets for th
 ```
 
 Bench salvage also runs offline for managed locations (same capped seconds as offline earnings).
+
+## Golden screws, orders and run milestones (M10)
+
+Golden screws are earned, never bought. They don't change income yet (boosts in M11 will), so pacing is unchanged.
+
+```
+order target   repair-device:  max(minCount, nice(technician repairs/s of that device × minutes × 60))
+               hand-repairs:   handRepairs (fixed per size)
+               earn:           nice(income/s × minutes × 60)
+progress       all-time counter now − counter when the order arrived
+               (deviceRepairs counts hand and technician repairs, offline too for managed locations)
+run milestone  coins earned this run ≥ earnings → reward, once per run; fastest play time kept
+welcome gift   away ≥ welcomeGiftMinAwayHours → welcomeGiftScrews (no streak)
+```
+
+`nice()` rounds up to two significant digits (41.2 → 42, 1,234 → 1,300). The first order of a save is always the smallest size. Kinds are picked by `orders.kindWeights` among those that make sense right now: device orders need a device with technicians, earn orders need income, so a brand-new shop starts with one fix-by-hand order and the board fills as the shop grows. Selling pays finished orders and starts a fresh board.
+
+| Size | Weight | Minutes of current speed | Min repairs | By hand | Reward |
+| --- | --- | --- | --- | --- | --- |
+| small | 0.45 | 5 | 5 | 3 | 1 |
+| medium | 0.35 | 15 | 10 | 6 | 2 |
+| large | 0.2 | 45 | 20 | 12 | 4 |
+
+Run milestones: 1M (+1), 100M (+2), 10B (+3), 1T (+5) coins in one run. Saves from before M10 get the screws for milestones already passed, with no record time (unknown).

@@ -27,6 +27,8 @@ import {
 import { createInitialState, type GameState } from './state';
 import { claimAchievements } from './achievements';
 import { sellToChain } from './prestige';
+import { claimOrder, fillOrders, isOrderDone, readyOrders, swapOrder } from './orders';
+import { claimRunMilestones, welcomeGift } from './runMilestones';
 import { stepFixed, tick, TICK_SECONDS } from './tick';
 import { addParts, autoTapDevice, countFinds, craftGadget, rollHandSalvage, type SalvageFind } from './workshop';
 
@@ -40,7 +42,15 @@ export type GameEvent =
   /** Sold to a chain: a new run started with `gained` more reputation. */
   | { type: 'sold'; gained: number; reputation: number }
   /** An achievement was just earned (its permanent bonus now applies). */
-  | { type: 'achievement'; id: string };
+  | { type: 'achievement'; id: string }
+  /** An order on the board is finished and waits to be claimed. */
+  | { type: 'order-done'; orderId: number }
+  /** An order was handed in for golden screws. */
+  | { type: 'order-claimed'; orderId: number; reward: number }
+  /** A run milestone paid out (golden screws); `previousBest` is the record before this run. */
+  | { type: 'run-milestone'; id: string; reward: number; seconds: number; previousBest: number | undefined }
+  /** Golden screws from the welcome-back gift. */
+  | { type: 'gift'; screws: number };
 
 export type Purchase = 'technicians' | 'device' | 'location' | 'tool' | 'manager' | 'gadget';
 
@@ -56,6 +66,8 @@ export class Game {
   /** Technician bench being boosted by taps, and for how much longer (seconds). */
   boost: { deviceId: string; remaining: number } | null = null;
   private accumulator = 0;
+  /** Orders already announced as finished (so each gets one toast). */
+  private readonly announcedOrders = new Set<number>();
   private readonly listeners = new Set<(e: GameEvent) => void>();
 
   constructor(
@@ -63,17 +75,36 @@ export class Game {
     private readonly config: EconomyConfig = economy,
     private readonly random: () => number = Math.random,
   ) {
-    // Achievements already deserved (an old save, or one from before they existed) are awarded quietly.
-    this.state = claimAchievements(state, config).state;
+    // Achievements and run milestones already deserved (an old save, or one from before they
+    // existed) are awarded quietly; milestones then set no record (the real time is unknown).
+    let s = claimAchievements(state, config).state;
+    s = claimRunMilestones(s, config, false).state;
+    this.state = fillOrders(s, random, config);
+    for (const o of readyOrders(this.state)) this.announcedOrders.add(o.id);
     this.flow = createShopFlow(config);
   }
 
-  /** Award newly met achievements and announce each one. */
-  private checkAchievements(): void {
+  /**
+   * After anything that can move progress: award achievements and run milestones, refill the
+   * order board, and announce orders that just finished.
+   */
+  private checkProgress(): void {
     const r = claimAchievements(this.state, this.config);
-    if (r.earned.length === 0) return;
-    this.state = r.state;
-    for (const id of r.earned) this.emit({ type: 'achievement', id });
+    if (r.earned.length > 0) {
+      this.state = r.state;
+      for (const id of r.earned) this.emit({ type: 'achievement', id });
+    }
+    const m = claimRunMilestones(this.state, this.config);
+    if (m.reached.length > 0) {
+      this.state = m.state;
+      for (const x of m.reached) this.emit({ type: 'run-milestone', ...x });
+    }
+    if (this.state.orders.length < this.config.orders.slots) this.state = fillOrders(this.state, this.random, this.config);
+    for (const o of this.state.orders) {
+      if (this.announcedOrders.has(o.id) || !isOrderDone(this.state, o)) continue;
+      this.announcedOrders.add(o.id);
+      this.emit({ type: 'order-done', orderId: o.id });
+    }
   }
 
   on(listener: (e: GameEvent) => void): () => void {
@@ -99,7 +130,7 @@ export class Game {
     this.accumulator = r.accumulator;
     if (r.finds.length > 0) this.emit({ type: 'salvaged', source: 'bench', finds: r.finds });
     if (r.steps > 0) {
-      this.checkAchievements();
+      this.checkProgress();
       const dt = r.steps * TICK_SECONDS;
       this.flow = updateShopFlow(this.flow, dt, this.state, this.candidates(), this.random);
       if (this.boost) {
@@ -191,7 +222,26 @@ export class Game {
     this.accumulator = 0;
     this.flow = createShopFlow(this.config);
     this.emit({ type: 'sold', gained: next.reputation - before, reputation: next.reputation });
-    this.checkAchievements();
+    this.checkProgress();
+    return true;
+  }
+
+  /** Hand in a finished order for its golden screws; a new order takes its place. */
+  claimOrder(orderId: number): boolean {
+    const order = this.state.orders.find((o) => o.id === orderId);
+    const next = claimOrder(this.state, orderId, this.random, this.config);
+    if (!order || next === this.state) return false;
+    this.state = next;
+    this.emit({ type: 'order-claimed', orderId, reward: order.reward });
+    this.checkProgress();
+    return true;
+  }
+
+  /** Swap an unfinished order for another one (free). False when there's nothing else to offer. */
+  swapOrder(orderId: number): boolean {
+    const next = swapOrder(this.state, orderId, this.random, this.config);
+    if (next === this.state) return false;
+    this.state = next;
     return true;
   }
 
@@ -204,15 +254,22 @@ export class Game {
     if (next === this.state) return false;
     this.state = next;
     this.emit({ type: 'bought', what, id });
-    this.checkAchievements();
+    this.checkProgress();
     return true;
   }
 
-  /** Credit time away (computed by core/offline.ts). Emits 'offline' so the UI can welcome the player back. */
-  addOffline(result: OfflineResult): void {
+  /**
+   * Credit time away (computed by core/offline.ts), plus the welcome-back gift after a real
+   * break. Emits 'offline' so the UI can welcome the player back. Returns the gift's screws.
+   */
+  addOffline(result: OfflineResult): number {
     this.state = applyOffline(this.state, result, this.config);
+    const gift = welcomeGift(result.awaySeconds, this.config);
+    if (gift > 0) this.state = { ...this.state, goldenScrews: this.state.goldenScrews + gift };
     this.emit({ type: 'offline', result });
-    this.checkAchievements();
+    if (gift > 0) this.emit({ type: 'gift', screws: gift });
+    this.checkProgress();
+    return gift;
   }
 
   /** Debug only: jump ahead in time using the same tick as normal play. */
@@ -249,7 +306,7 @@ export class Game {
         this.state = addParts(this.state, countFinds(finds));
         this.emit({ type: 'salvaged', source: 'hand', finds });
       }
-      this.checkAchievements();
+      this.checkProgress();
     }
     return result;
   }

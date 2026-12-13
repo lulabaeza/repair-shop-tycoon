@@ -4,8 +4,8 @@
  * browser, a Map in tests). A save that can't be read is never silently thrown away: the
  * caller keeps the raw text as a backup.
  */
-import { economy, type EconomyConfig } from './config';
-import { createInitialState, SAVE_VERSION, type GameState } from './state';
+import { economy, ORDER_KINDS, type EconomyConfig, type OrderKind } from './config';
+import { createInitialState, SAVE_VERSION, type GameState, type Order } from './state';
 
 export const SAVE_KEY = 'repair-shop-tycoon.save';
 export const BACKUP_KEY = 'repair-shop-tycoon.save-unreadable';
@@ -66,6 +66,16 @@ const MIGRATIONS: Record<number, (save: Json) => Json> = {
   5: (save) => {
     const state = (save['state'] ?? {}) as Json;
     return { ...save, saveVersion: 6, state: { ...state, saveVersion: 6, handRepairs: 0, achievements: {} } };
+  },
+  // v6 → v7 (M10): golden screws, order board, per-device repair counts, run milestones.
+  // The board fills itself when the game starts; milestones already passed pay out then.
+  6: (save) => {
+    const state = (save['state'] ?? {}) as Json;
+    return {
+      ...save,
+      saveVersion: 7,
+      state: { ...state, saveVersion: 7, goldenScrews: 0, deviceRepairs: {}, orders: [], nextOrderId: 1, runMilestones: {}, bestRunTimes: {} },
+    };
   },
 };
 
@@ -139,10 +149,57 @@ function normalizeState(raw: unknown, config: EconomyConfig): GameState {
   for (const d of config.devices) {
     if (progressIn[d.id] !== undefined) state.salvageProgress[d.id] = count(progressIn[d.id], `salvageProgress.${d.id}`);
   }
+  state.goldenScrews = count(raw['goldenScrews'], 'goldenScrews', true);
+  const repairsIn = isObj(raw['deviceRepairs']) ? raw['deviceRepairs'] : {};
+  for (const d of config.devices) {
+    if (repairsIn[d.id] !== undefined) state.deviceRepairs[d.id] = count(repairsIn[d.id], `deviceRepairs.${d.id}`);
+  }
+  const reachedIn = isObj(raw['runMilestones']) ? raw['runMilestones'] : {};
+  const bestIn = isObj(raw['bestRunTimes']) ? raw['bestRunTimes'] : {};
+  for (const m of config.runMilestones) {
+    state.runMilestones[m.id] = flag(reachedIn[m.id], `runMilestones.${m.id}`);
+    if (bestIn[m.id] !== undefined) state.bestRunTimes[m.id] = count(bestIn[m.id], `bestRunTimes.${m.id}`);
+  }
+  state.orders = normalizeOrders(raw['orders'], config);
+  state.nextOrderId = Math.max(
+    raw['nextOrderId'] === undefined ? 1 : count(raw['nextOrderId'], 'nextOrderId', true),
+    ...state.orders.map((o) => o.id + 1),
+  );
   // Stand somewhere you've actually opened; anything else falls back to the starting location.
   const here = raw['currentLocation'];
   if (typeof here === 'string' && state.locations[here]?.unlocked) state.currentLocation = here;
   return state;
+}
+
+/**
+ * Orders that no longer fit the config (a removed device or size, a kind that changed) are
+ * dropped; the board refills itself. Extra orders beyond the slots are dropped too.
+ */
+function normalizeOrders(raw: unknown, config: EconomyConfig): Order[] {
+  if (!Array.isArray(raw)) return [];
+  const out: Order[] = [];
+  const kinds: readonly string[] = ORDER_KINDS;
+  for (const [i, o] of raw.entries()) {
+    if (!isObj(o)) throw new SaveError(`orders[${i}] is malformed`);
+    const kind = o['kind'];
+    const size = o['size'];
+    const device = o['device'];
+    if (typeof kind !== 'string' || !kinds.includes(kind)) continue;
+    if (typeof size !== 'string' || !config.orders.sizes.some((s) => s.id === size)) continue;
+    if (kind === 'repair-device' && (typeof device !== 'string' || !config.devices.some((d) => d.id === device))) continue;
+    const order: Order = {
+      id: count(o['id'], `orders[${i}].id`, true),
+      kind: kind as OrderKind,
+      size,
+      target: count(o['target'], `orders[${i}].target`),
+      start: count(o['start'], `orders[${i}].start`),
+      reward: count(o['reward'], `orders[${i}].reward`, true),
+    };
+    if (kind === 'repair-device') order.device = device as string;
+    if (order.target <= 0 || out.some((x) => x.id === order.id)) continue;
+    out.push(order);
+  }
+  return out.slice(0, config.orders.slots);
 }
 
 /** Parse save JSON (any supported version) into a current SaveFile. Throws SaveError. */

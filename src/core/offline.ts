@@ -7,7 +7,7 @@
  */
 import { earn } from './actions';
 import { economy, type EconomyConfig } from './config';
-import { locationIncomePerSecond, technicianCycleSeconds } from './economy';
+import { countTechnicianRepairs, locationIncomePerSecond, technicianCycleSeconds } from './economy';
 import type { GameState } from './state';
 import { benchSalvage, countFinds } from './workshop';
 
@@ -84,7 +84,9 @@ export function computeOffline(
  */
 export function applyOffline(state: GameState, result: OfflineResult, config: EconomyConfig = economy): GameState {
   if (result.seconds <= 0) return state;
-  const salvaged = benchSalvage(state, result.seconds, managedDevice(state, config), config).state;
-  const next = earn(salvaged, result.earned);
+  const managed = managedDevice(state, config);
+  const salvaged = benchSalvage(state, result.seconds, managed, config).state;
+  const counted = countTechnicianRepairs(salvaged, result.seconds, { include: managed, scale: config.global.offlineEfficiency }, config);
+  const next = earn(counted, result.earned);
   return { ...next, playTimeSeconds: next.playTimeSeconds + result.seconds };
 }

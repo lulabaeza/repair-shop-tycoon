@@ -87,7 +87,11 @@ export function travel(state: GameState, locationId: string): GameState {
 export function completeManualRepair(state: GameState, deviceId: string, config: EconomyConfig = economy): GameState {
   if (!getDeviceState(state, deviceId).unlocked) return state;
   const paid = earn(state, manualRepairPayout(state, deviceId, config));
-  return { ...paid, handRepairs: paid.handRepairs + 1 };
+  return {
+    ...paid,
+    handRepairs: paid.handRepairs + 1,
+    deviceRepairs: { ...paid.deviceRepairs, [deviceId]: (paid.deviceRepairs[deviceId] ?? 0) + 1 },
+  };
 }
 
 /** Buy a tool (once). */

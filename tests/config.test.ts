@@ -89,6 +89,14 @@ describe('economy.json loader', () => {
       ['sale offered at 0 reputation', (j) => (j.prestige.minimumReputationToOffer = 0), /minimumReputationToOffer must be >= 1/],
       ['fractional first suggestion', (j) => (j.prestige.firstSuggestedReputation = 2.5), /firstSuggestedReputation must be an integer/],
       ['zero later suggestion', (j) => (j.prestige.laterSuggestedGain = 0), /laterSuggestedGain must be > 0/],
+      ['order kind weight for an unknown kind', (j) => (j.orders.kindWeights.dance = 1), /has unknown kind "dance"/],
+      ['no hand-repair orders (nothing to offer at the start)', (j) => (j.orders.kindWeights['hand-repairs'] = 0), /hand-repairs must be > 0/],
+      ['no order sizes', (j) => (j.orders.sizes = []), /orders.sizes must not be empty/],
+      ['fractional order reward', (j) => (j.orders.sizes[0].reward = 1.5), /reward must be an integer/],
+      ['too many order slots', (j) => (j.orders.slots = 9), /slots must be <= 6/],
+      ['run milestones out of order', (j) => j.runMilestones.reverse(), /strictly increasing/],
+      ['duplicate run milestone', (j) => j.runMilestones.push({ ...j.runMilestones[0], earnings: 1e30 }), /runMilestones has duplicate id/],
+      ['fractional welcome gift', (j) => (j.goldenScrews.welcomeGiftScrews = 0.5), /welcomeGiftScrews must be an integer/],
       ['bad pacing range', (j) => (j.pacingTargets.storefrontMinutes = [45, 30]), /storefrontMinutes\[1\] must be >= 45/],
     ];
 

@@ -198,3 +198,37 @@ export function canUnlockLocation(state: GameState, locationId: string, config: 
 export function locationUnlockCost(locationId: string, config: EconomyConfig = economy): number {
   return getLocation(locationId, config).unlockCost;
 }
+
+/** Technician repairs per second on this device (0 without technicians). */
+export function technicianRepairsPerSecond(
+  state: GameState,
+  deviceId: string,
+  boosted = false,
+  config: EconomyConfig = economy,
+): number {
+  const ds = getDeviceState(state, deviceId);
+  if (!ds.unlocked || ds.technicians <= 0) return 0;
+  return ds.technicians / technicianCycleSeconds(state, deviceId, boosted, config);
+}
+
+/**
+ * Count `seconds` of technician repairs into the all-time per-device tally (orders read it).
+ * `include` limits it to some devices (offline: managed locations only); `scale` = offline efficiency.
+ */
+export function countTechnicianRepairs(
+  state: GameState,
+  seconds: number,
+  options: { boostedDeviceId?: string | null; include?: (deviceId: string) => boolean; scale?: number } = {},
+  config: EconomyConfig = economy,
+): GameState {
+  if (!(seconds > 0)) return state;
+  let next: Record<string, number> | null = null;
+  for (const d of config.devices) {
+    if (options.include && !options.include(d.id)) continue;
+    const rate = technicianRepairsPerSecond(state, d.id, d.id === options.boostedDeviceId, config);
+    if (rate <= 0) continue;
+    next ??= { ...state.deviceRepairs };
+    next[d.id] = (next[d.id] ?? 0) + rate * seconds * (options.scale ?? 1);
+  }
+  return next ? { ...state, deviceRepairs: next } : state;
+}

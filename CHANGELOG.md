@@ -1,5 +1,14 @@
 # Changelog
 
+## M10 — Orders and golden screws (2026-12-13)
+
+- Golden screws: a second currency earned only by playing, kept across sales (`state.goldenScrews`).
+- Order board (`src/core/orders.ts`, `src/ui/orders.ts`): up to 3 customer orders with a little story each; fix N of a device, N repairs by hand, or earn N coins. Sized from the shop's speed right now, no deadlines, free swap. A slim Orders card under the goal card shows progress and lights up when one is ready; a chime and toast announce it.
+- Run milestones (`src/core/runMilestones.ts`): 1M / 100M / 10B / 1T coins in one run pay screws every run; fastest times kept as personal bests.
+- Welcome-back gift: 2 screws after 4+ hours away, in the welcome-back sheet. No streaks.
+- Per-device repair counts (hands, technicians, and managed benches while away) for device orders.
+- Save v7 (migration from v6). Unit tests (`tests/orders.test.ts`, config cases) and browser tests (`tests/e2e/orders.spec.ts`). Roadmap M11–M13 added from player feedback.
+
 ## Android app (2026-12-13)
 
 - Capacitor 9 wrapper (`android/`, app id `com.repairshoptycoon.game`), portrait only, cream splash, adaptive launcher icon drawn from the same SVG art (`npm run icons` → `assets/` → `capacitor-assets`).

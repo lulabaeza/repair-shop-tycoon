@@ -25,14 +25,17 @@ import { WorkshopSheet } from './ui/workshop';
 import { Music } from './audio/music';
 import { getAchievement } from './core/achievements';
 import { economy } from './core/config';
-import { setNumberStyle } from './core/format';
+import { formatDuration, formatNumber, setNumberStyle } from './core/format';
 import { readMusicOn, readNumberStyle } from './platform/preferences';
 import { setUpBackButton } from './platform/backButton';
 import { setUpOfflinePlay } from './platform/pwa';
 import { achievementBonusText, achievementText, openAchievements } from './ui/achievements';
 import { bonusText, SellSheet } from './ui/sell';
 import { openSettings } from './ui/settings';
-import { shouldWelcome, showWelcomeBack } from './ui/welcomeBack';
+import { GIFT_TEXT, shouldWelcome, showWelcomeBack } from './ui/welcomeBack';
+import { OrdersSheet, orderTitle } from './ui/orders';
+import { screwsText } from './ui/screws';
+import { getRunMilestone } from './core/runMilestones';
 import { isModalOpen } from './ui/modal';
 import { showToast } from './ui/toast';
 import { maybeShowSilentModeHint } from './ui/toast';
@@ -93,7 +96,9 @@ async function start(): Promise<void> {
     () => hud.displayedCoins,
     () => map.open(),
     () => sellSheet.open(),
+    () => orders.open(),
   );
+  const orders = new OrdersSheet({ app: appEl, game, sound });
   const sellSheet = new SellSheet({
     app: appEl,
     game,
@@ -140,6 +145,32 @@ async function start(): Promise<void> {
         sound.play('chime');
         showToast(appEl, text, 4500);
       });
+    }
+  });
+  // Orders finished and run milestones: a chime and a toast (after the close-up).
+  const announce = (text: string) => {
+    if (closeup.isOpen) pendingToasts.push(text);
+    else
+      queueMicrotask(() => {
+        sound.play('chime');
+        showToast(appEl, text, 4500);
+      });
+  };
+  game.on((e) => {
+    if (e.type === 'order-done') {
+      const o = game.state.orders.find((x) => x.id === e.orderId);
+      // With the board open, the card itself shows it.
+      if (o && !orders.isOpen) announce(`Order done: ${orderTitle(o)}. Claim your golden screws in Orders.`);
+    }
+    if (e.type === 'run-milestone') {
+      const m = getRunMilestone(e.id);
+      const record =
+        e.previousBest === undefined
+          ? `Time: ${formatDuration(e.seconds)}.`
+          : e.seconds < e.previousBest
+            ? `New best: ${formatDuration(e.seconds)}!`
+            : `Best: ${formatDuration(e.previousBest)}.`;
+      announce(`${formatNumber(m.earnings)} coins this run! +${screwsText(e.reward)}. ${record}`);
     }
   });
   const pendingToasts: string[] = [];
@@ -215,14 +246,15 @@ async function start(): Promise<void> {
 
   /** Credit time away; greet the player if it was a real break. */
   const welcome = (offline: OfflineResult) => {
-    game.addOffline(offline);
+    const gift = game.addOffline(offline);
     const hasTechnicians = Object.values(game.state.devices).some((d) => d.technicians > 0);
-    const kind = isModalOpen() ? null : shouldWelcome(offline, hasTechnicians);
+    const kind = isModalOpen() ? null : shouldWelcome(offline, hasTechnicians, gift);
     if (!kind) {
       hud.releaseAmount(offline.earned);
+      if (gift > 0) showToast(appEl, `${GIFT_TEXT} +${screwsText(gift)}.`, 5000);
       return;
     }
-    showWelcomeBack(kind, offline, {
+    showWelcomeBack(kind, offline, gift, {
       app: appEl,
       sound,
       coinTarget: () => hud.coinTarget(),
@@ -261,6 +293,7 @@ async function start(): Promise<void> {
     map.update();
     workshop.update();
     sellSheet.update();
+    orders.update();
   });
 
   if (import.meta.env.DEV) {

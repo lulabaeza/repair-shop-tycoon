@@ -5,10 +5,11 @@
  *   income bonus = reputation × incomeBonusPerPoint       (applied in economy.ts)
  *
  * Selling starts a new run at the kitchen table. Kept: reputation, all-time earnings, the sales
- * count, hand repairs, achievements, gadgets and parts. Reset: coins, shops, technicians,
- * managers, tools, bench progress.
+ * count, hand repairs, achievements, gadgets, parts, golden screws, repair counts and run
+ * records. Reset: coins, shops, technicians, managers, tools, bench progress, run milestones, orders.
  */
 import { economy, type EconomyConfig } from './config';
+import { settleOrdersForSale } from './orders';
 import { createInitialState, type GameState } from './state';
 
 /** Reputation that all-time earnings are worth. */
@@ -60,5 +61,11 @@ export function sellToChain(state: GameState, config: EconomyConfig = economy): 
     achievements: { ...fresh.achievements, ...state.achievements },
     parts: { ...fresh.parts, ...state.parts },
     gadgets: { ...fresh.gadgets, ...state.gadgets },
+    // Golden screws (plus any finished orders), repair counts and personal bests are kept;
+    // run milestones start over, and the board refills for the new shop.
+    goldenScrews: settleOrdersForSale(state).goldenScrews,
+    deviceRepairs: { ...fresh.deviceRepairs, ...state.deviceRepairs },
+    nextOrderId: state.nextOrderId,
+    bestRunTimes: { ...state.bestRunTimes },
   };
 }

@@ -5,7 +5,7 @@
  */
 import { earn } from './actions';
 import { economy, type EconomyConfig } from './config';
-import { totalIncomePerSecond } from './economy';
+import { countTechnicianRepairs, totalIncomePerSecond } from './economy';
 import type { GameState } from './state';
 import { benchSalvage, type SalvageFind } from './workshop';
 
@@ -28,7 +28,7 @@ export function tickDetailed(
 ): { state: GameState; finds: SalvageFind[] } {
   if (!(dtSeconds > 0)) return { state, finds: [] };
   const income = totalIncomePerSecond(state, options.boostedDeviceId ?? null, config) * dtSeconds;
-  const earned = earn(state, income);
+  const earned = countTechnicianRepairs(earn(state, income), dtSeconds, { boostedDeviceId: options.boostedDeviceId ?? null }, config);
   const salvaged = benchSalvage(earned, dtSeconds, undefined, config);
   return { state: { ...salvaged.state, playTimeSeconds: state.playTimeSeconds + dtSeconds }, finds: salvaged.finds };
 }

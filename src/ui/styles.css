@@ -1335,3 +1335,246 @@ body {
   height: 22px;
   accent-color: #9bbf9b;
 }
+
+/* ---------- golden screws and orders (M10) ---------- */
+
+.screw {
+  display: inline-block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+}
+
+.screw svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.screw-sm {
+  width: 13px;
+  height: 13px;
+  vertical-align: -2px;
+}
+
+.screw-md {
+  width: 20px;
+  height: 20px;
+}
+
+.orders-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.orders-card-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.orders-status {
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.orders-screws {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--coin-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.orders-card.ready {
+  box-shadow:
+    0 0 0 3px var(--coin),
+    0 3px 0 rgba(74, 59, 48, 0.08);
+}
+
+.orders-card.ready .orders-status {
+  color: var(--coin-text);
+}
+
+.screw-balance {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: 8px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: #fbf0d4;
+}
+
+.screw-count {
+  font-size: 17px;
+  font-weight: 800;
+  color: var(--coin-text);
+}
+
+.screw-hint {
+  grid-column: 2;
+  font-size: 13px;
+  opacity: 0.75;
+}
+
+.order-list,
+.run-milestones {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.order-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 10px 6px 12px;
+  border-radius: 16px;
+  background: var(--wall);
+}
+
+.order-card.done {
+  background: #fbf0d4;
+}
+
+.order-card.empty {
+  justify-content: center;
+  min-height: 64px;
+  padding: 10px;
+  border: 2px dashed rgba(74, 59, 47, 0.2);
+  background: transparent;
+  font-size: 14px;
+  opacity: 0.7;
+  text-align: center;
+}
+
+.order-customer {
+  font-size: 13px;
+  font-style: italic;
+  opacity: 0.7;
+}
+
+.order-track {
+  height: 8px;
+  margin-top: 4px;
+  border-radius: 999px;
+  background: var(--floor);
+  overflow: hidden;
+}
+
+.order-bar {
+  height: 100%;
+  width: 0;
+  border-radius: 999px;
+  background: var(--coin);
+  transition: width 0.3s ease-out;
+}
+
+.order-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.order-numbers {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--coin-text);
+  font-variant-numeric: tabular-nums;
+}
+
+.order-swap {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  opacity: 0.6;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+
+.order-swap[hidden] {
+  display: none;
+}
+
+.claim-btn {
+  min-width: 78px;
+}
+
+.claim-btn:not(.cant) .buy-cost {
+  color: var(--text);
+}
+
+.sheet-section {
+  margin: 6px 2px 0;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  opacity: 0.6;
+}
+
+.run-milestone {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 56px;
+  padding: 8px 12px;
+  border-radius: 16px;
+  background: var(--wall);
+}
+
+.run-milestone .medal {
+  flex: 0 0 30px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 2px dashed rgba(74, 59, 47, 0.25);
+  font-size: 16px;
+  font-weight: 800;
+}
+
+.run-milestone.done .medal {
+  border: 0;
+  background: #9bbf9b;
+  color: var(--panel);
+}
+
+.reward-chip {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--coin-text);
+}
+
+.gift-line .screw {
+  margin: 0 2px;
+}

@@ -101,6 +101,7 @@ Retention comes from curiosity and collection, not pressure. Nothing expires, no
 - **Device Museum (later):** every device and vintage model gets a shelf spot with a funny description; complete shelves give a permanent bonus.
 - **Gentle events (later):** seasonal themes, a daily "regular" customer with a small story. Bonuses only; missing one costs nothing.
 - **Achievements:** 100 phones repaired, first franchise, first sale to a chain. Small permanent bonuses.
+- **Golden screws (M10):** a second currency earned only by playing: customer orders (no deadlines, free to swap), run milestones that pay again every run (with personal-best times), and a gift when coming back after a real break (no streaks). Spent on boosts (M11) and decorations (M12).
 - **Friends layer (v2):** visit a friend's shop and leave a tip; lifetime-repairs leaderboard.
 - **Monetization:** none in v1. If released: optional rewarded ads (double offline earnings) and a one-time cosmetic supporter pack. No pay-to-win, no energy systems.
 

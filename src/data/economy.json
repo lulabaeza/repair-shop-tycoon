@@ -175,6 +175,28 @@
     { "id": "sold-out", "name": "Sold out", "condition": { "kind": "sold", "count": 1 }, "bonus": 0.03 },
     { "id": "serial-founder", "name": "Serial founder", "condition": { "kind": "sold", "count": 3 }, "bonus": 0.04 }
   ],
+  "goldenScrews": {
+    "_note": "Golden screws: a second currency earned only by playing (orders, run milestones, the welcome-back gift). Never bought. Spent on boosts (M11) and decorations (M12).",
+    "welcomeGiftMinAwayHours": 4,
+    "welcomeGiftScrews": 2
+  },
+  "orders": {
+    "_note": "Order board: up to 'slots' orders, no deadlines. A target is sized from how fast the shop is right now: 'minutes' of technician repairs or income, at least 'minCount' repairs. 'handRepairs' sizes the fix-by-hand orders. Kinds are picked by weight among those that make sense right now.",
+    "slots": 3,
+    "kindWeights": { "repair-device": 0.5, "hand-repairs": 0.25, "earn": 0.25 },
+    "sizes": [
+      { "id": "small", "weight": 0.45, "minutes": 5, "minCount": 5, "handRepairs": 3, "reward": 1 },
+      { "id": "medium", "weight": 0.35, "minutes": 15, "minCount": 10, "handRepairs": 6, "reward": 2 },
+      { "id": "large", "weight": 0.2, "minutes": 45, "minCount": 20, "handRepairs": 12, "reward": 4 }
+    ]
+  },
+  "_runMilestonesNote": "Coins earned in this run (since the last sale). Each pays golden screws once per run; the fastest time to each is kept as a personal best.",
+  "runMilestones": [
+    { "id": "run-1m", "earnings": 1000000, "reward": 1 },
+    { "id": "run-100m", "earnings": 100000000, "reward": 2 },
+    { "id": "run-10b", "earnings": 10000000000, "reward": 3 },
+    { "id": "run-1t", "earnings": 1000000000000, "reward": 5 }
+  ],
   "prestige": {
     "name": "Sell to a chain",
     "currency": "reputation",

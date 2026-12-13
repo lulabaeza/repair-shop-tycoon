@@ -2,10 +2,10 @@
  * Game state: plain JSON-serialisable data. No class instances, no Maps, no DOM.
  * Logic functions take a state and return a new one; they never mutate their input.
  */
-import { economy, type EconomyConfig } from './config';
+import { economy, type EconomyConfig, type OrderKind } from './config';
 
 /** Bump when GameState's shape changes, and add a migration in save.ts. */
-export const SAVE_VERSION = 6;
+export const SAVE_VERSION = 7;
 
 export interface DeviceState {
   unlocked: boolean;
@@ -14,6 +14,23 @@ export interface DeviceState {
 
 export interface LocationState {
   unlocked: boolean;
+}
+
+/** A customer's big job on the order board (core/orders.ts). No deadline. */
+export interface Order {
+  /** Unique per save (from GameState.nextOrderId). */
+  id: number;
+  kind: OrderKind;
+  /** For 'repair-device' orders. */
+  device?: string;
+  /** Size id from economy.json orders.sizes. */
+  size: string;
+  /** Repairs or coins to reach, counted from `start`. */
+  target: number;
+  /** The counter's value when the order arrived (all-time counters, so selling never breaks it). */
+  start: number;
+  /** Golden screws for finishing it (fixed when it arrives). */
+  reward: number;
 }
 
 export interface GameState {
@@ -50,6 +67,17 @@ export interface GameState {
    * staffed). The whole part says how many it set aside, which picks the next part in its list.
    */
   salvageProgress: Record<string, number>;
+  /** Golden screws (earned by playing, never bought). Kept across runs. */
+  goldenScrews: number;
+  /** Repairs per device by anyone (hands and technicians; fractional), across all runs. */
+  deviceRepairs: Record<string, number>;
+  /** The order board. */
+  orders: Order[];
+  nextOrderId: number;
+  /** Run milestones reached in this run (id → true). Reset when selling. */
+  runMilestones: Record<string, boolean>;
+  /** Fastest run time (seconds of play) to each run milestone. Kept across runs. */
+  bestRunTimes: Record<string, number>;
 }
 
 /** The location every run starts in: the first one that is free. */
@@ -74,6 +102,10 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
   for (const a of config.achievements) achievements[a.id] = false;
   const salvageProgress: Record<string, number> = {};
   for (const d of config.devices) salvageProgress[d.id] = 0;
+  const deviceRepairs: Record<string, number> = {};
+  for (const d of config.devices) deviceRepairs[d.id] = 0;
+  const runMilestones: Record<string, boolean> = {};
+  for (const m of config.runMilestones) runMilestones[m.id] = false;
   return {
     saveVersion: SAVE_VERSION,
     coins: 0,
@@ -92,6 +124,12 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
     parts,
     gadgets,
     salvageProgress,
+    goldenScrews: 0,
+    deviceRepairs,
+    orders: [],
+    nextOrderId: 1,
+    runMilestones,
+    bestRunTimes: {},
   };
 }
 

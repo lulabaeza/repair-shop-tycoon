@@ -20,6 +20,10 @@ import { formatNumber } from '../core/format';
 import type { Game } from '../core/game';
 import { nextGoal, type Goal } from '../core/goals';
 import { DEVICE_CONTENT, TOOL_CONTENT } from '../data/devices';
+import { orderProgress, readyOrders } from '../core/orders';
+import type { Order } from '../core/state';
+import { orderProgressText, orderTitle } from './orders';
+import { screwIcon, screwsText } from './screws';
 import { showToast } from './toast';
 
 type AmountChoice = 1 | 10 | 'max';
@@ -72,6 +76,9 @@ export class UpgradePanel {
   private readonly toolRows: ToolRow[] = [];
   private readonly managerRows: ManagerRow[] = [];
   private readonly mapHint: HTMLButtonElement;
+  private readonly ordersCard: HTMLButtonElement;
+  private readonly ordersStatus: HTMLElement;
+  private readonly ordersScrews: HTMLElement;
   private goal: Goal | null = null;
   private location = '';
 
@@ -84,6 +91,7 @@ export class UpgradePanel {
     private readonly displayedCoins: () => number,
     private readonly openMap: () => void,
     private readonly openSell: () => void,
+    private readonly openOrders: () => void,
   ) {
     panel.replaceChildren();
 
@@ -101,6 +109,21 @@ export class UpgradePanel {
     track.append(this.goalBar);
     goal.append(goalRow, this.goalText, track);
     panel.append(goal);
+
+    // Orders: one slim card (status and golden screws); the board itself is a sheet.
+    this.ordersCard = h('button', 'card orders-card');
+    this.ordersCard.type = 'button';
+    this.ordersCard.addEventListener('click', () => {
+      this.sound.play('click');
+      this.openOrders();
+    });
+    const ordersBody = h('span', 'orders-card-body');
+    ordersBody.append(h('span', 'goal-label', 'Orders'));
+    this.ordersStatus = h('span', 'orders-status');
+    ordersBody.append(this.ordersStatus);
+    this.ordersScrews = h('span', 'orders-screws');
+    this.ordersCard.append(ordersBody, this.ordersScrews);
+    panel.append(this.ordersCard);
 
     // Workbench header with the x1 / x10 / Max toggle.
     const head = h('div', 'section-head');
@@ -320,6 +343,35 @@ export class UpgradePanel {
     apply(value);
   }
 
+  /** "2 orders ready to claim!" or the order closest to done, and the golden screws owned. */
+  private renderOrdersCard(): void {
+    const state = this.game.state;
+    const ready = readyOrders(state).length;
+    let status: string;
+    if (ready > 0) status = ready === 1 ? 'An order is ready to claim!' : `${ready} orders are ready to claim!`;
+    else {
+      let best: { order: Order; share: number } | null = null;
+      for (const o of state.orders) {
+        const p = orderProgress(state, o);
+        const share = p.have / p.need;
+        if (!best || share > best.share) best = { order: o, share };
+      }
+      status = best ? `${orderTitle(best.order)} · ${orderProgressText(state, best.order)}` : 'New orders arrive as your shop grows.';
+    }
+    this.set('ordersStatus', (v) => (this.ordersStatus.textContent = v), status);
+    this.set('ordersReady', (v) => this.ordersCard.classList.toggle('ready', v === '1'), ready > 0 ? '1' : '0');
+    this.set(
+      'ordersScrews',
+      (v) => this.ordersScrews.replaceChildren(screwIcon('screw-md'), document.createTextNode(v)),
+      String(state.goldenScrews),
+    );
+    this.set(
+      'ordersAria',
+      (v) => this.ordersCard.setAttribute('aria-label', v),
+      `Orders: ${status} You have ${screwsText(state.goldenScrews)}.`,
+    );
+  }
+
   update(): void {
     const state = this.game.state;
     const coins = this.displayedCoins();
@@ -335,6 +387,8 @@ export class UpgradePanel {
     }
 
     // Goal.
+    this.renderOrdersCard();
+
     const goal = nextGoal(state);
     this.goal = goal;
     this.set('goal', (v) => (this.goalText.textContent = v), goal.label);

@@ -112,6 +112,43 @@ export interface PrestigeConfig {
   laterSuggestedGain: number;
 }
 
+export interface GoldenScrewsConfig {
+  /** Coming back after at least this long brings a small gift (no streaks, nothing to miss). */
+  welcomeGiftMinAwayHours: number;
+  welcomeGiftScrews: number;
+}
+
+export type OrderKind = 'repair-device' | 'hand-repairs' | 'earn';
+export const ORDER_KINDS: readonly OrderKind[] = ['repair-device', 'hand-repairs', 'earn'];
+
+export interface OrderSizeConfig {
+  id: string;
+  /** Chance weight of this size for a new order. */
+  weight: number;
+  /** Target = this many minutes of the shop's current speed (repairs or income). */
+  minutes: number;
+  /** Device orders ask for at least this many repairs. */
+  minCount: number;
+  /** Fix-by-hand orders ask for this many. */
+  handRepairs: number;
+  /** Golden screws for finishing it. */
+  reward: number;
+}
+
+export interface OrdersConfig {
+  slots: number;
+  kindWeights: Record<OrderKind, number>;
+  sizes: OrderSizeConfig[];
+}
+
+export interface RunMilestoneConfig {
+  id: string;
+  /** Coins earned in this run. */
+  earnings: number;
+  /** Golden screws, once per run. */
+  reward: number;
+}
+
 export interface ManualRepairConfig {
   /** Pause after a customer leaves before the next one walks in. */
   customerArrivalSeconds: number;
@@ -136,6 +173,9 @@ export interface EconomyConfig {
   salvage: SalvageConfig;
   gadgets: GadgetConfig[];
   achievements: AchievementConfig[];
+  goldenScrews: GoldenScrewsConfig;
+  orders: OrdersConfig;
+  runMilestones: RunMilestoneConfig[];
   prestige: PrestigeConfig;
   manualRepair: ManualRepairConfig;
   pacingTargets: PacingTargets;
@@ -408,6 +448,55 @@ function parsePrestige(v: unknown): PrestigeConfig {
   };
 }
 
+function parseGoldenScrews(v: unknown): GoldenScrewsConfig {
+  const p = 'goldenScrews';
+  const o = obj(v, p);
+  return {
+    welcomeGiftMinAwayHours: num(o, 'welcomeGiftMinAwayHours', p, { gt: 0 }),
+    welcomeGiftScrews: num(o, 'welcomeGiftScrews', p, { min: 0, integer: true }),
+  };
+}
+
+function parseOrders(v: unknown): OrdersConfig {
+  const p = 'orders';
+  const o = obj(v, p);
+  const w = obj(o['kindWeights'], `${p}.kindWeights`);
+  const kindWeights = {} as Record<OrderKind, number>;
+  for (const k of ORDER_KINDS) kindWeights[k] = num(w, k, `${p}.kindWeights`, { min: 0 });
+  for (const key of Object.keys(w)) {
+    if (!(ORDER_KINDS as readonly string[]).includes(key)) fail(`${p}.kindWeights`, `has unknown kind "${key}"`);
+  }
+  if (kindWeights['hand-repairs'] <= 0) fail(`${p}.kindWeights.hand-repairs`, 'must be > 0 (the only kind open at the very start)');
+  const sizes = arr(o['sizes'], `${p}.sizes`).map((x, i) => {
+    const sp = `${p}.sizes[${i}]`;
+    const so = obj(x, sp);
+    return {
+      id: str(so, 'id', sp),
+      weight: num(so, 'weight', sp, { gt: 0 }),
+      minutes: num(so, 'minutes', sp, { gt: 0 }),
+      minCount: num(so, 'minCount', sp, { min: 1, integer: true }),
+      handRepairs: num(so, 'handRepairs', sp, { min: 1, integer: true }),
+      reward: num(so, 'reward', sp, { min: 1, integer: true }),
+    };
+  });
+  if (sizes.length === 0) fail(`${p}.sizes`, 'must not be empty');
+  uniqueIds(sizes, `${p}.sizes`);
+  return { slots: num(o, 'slots', p, { min: 1, max: 6, integer: true }), kindWeights, sizes };
+}
+
+function parseRunMilestones(v: unknown): RunMilestoneConfig[] {
+  const list = arr(v, 'runMilestones').map((x, i) => {
+    const p = `runMilestones[${i}]`;
+    const o = obj(x, p);
+    return { id: str(o, 'id', p), earnings: num(o, 'earnings', p, { gt: 0 }), reward: num(o, 'reward', p, { min: 1, integer: true }) };
+  });
+  uniqueIds(list, 'runMilestones');
+  for (let i = 1; i < list.length; i++) {
+    if (list[i]!.earnings <= list[i - 1]!.earnings) fail('runMilestones', 'earnings must be strictly increasing');
+  }
+  return list;
+}
+
 function parseManualRepair(v: unknown): ManualRepairConfig {
   const p = 'manualRepair';
   const o = obj(v, p);
@@ -472,6 +561,9 @@ export function parseEconomy(raw: unknown): EconomyConfig {
     salvage,
     gadgets,
     achievements,
+    goldenScrews: parseGoldenScrews(root['goldenScrews']),
+    orders: parseOrders(root['orders']),
+    runMilestones: parseRunMilestones(root['runMilestones']),
     prestige: parsePrestige(root['prestige']),
     manualRepair: parseManualRepair(root['manualRepair']),
     pacingTargets: parsePacing(root['pacingTargets']),

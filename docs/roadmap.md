@@ -49,3 +49,33 @@ Build in this order. Each milestone ends with something playable. Don't start th
 - Lo-fi music toggle, settings (sound, music, number format), achievements.
 - Deploy to a static host (GitHub Pages, Netlify or Cloudflare Pages) and share the link with friends.
 - **Done when:** friends can install it from a link and play offline.
+
+## After v1: player feedback (2026-12-13)
+
+From a friend's feedback, checked against the pillars (see `docs/decisions.md`). Golden screws are earned only by playing, never bought. Orders and milestones earn them; boosts and decorations spend them.
+
+## M10 — Orders and golden screws
+- Golden screws: a second currency, kept across sales.
+- Order board: up to 3 customer orders (fix N of a device, N repairs by hand, earn N coins), sized from the shop's current speed, no deadlines, free swap.
+- Run milestones: coin goals that pay screws again every run, with personal-best times (no clock to beat).
+- Welcome-back gift: screws after 4+ hours away. No streaks (replaces "daily rewards").
+- **Done when:** a new player gets a first order within a minute, the board fills as the shop grows, and old saves load with screws for milestones already passed.
+
+## M11 — Boosts
+- Boosts bought with golden screws (or given by orders): ×5 income for a while, stored until the player chooses to use them, never expiring unused.
+- Time warps: instantly get N hours of income.
+- Later, the natural place for an optional rewarded ad.
+- **Done when:** a boost changes income as shown, survives closing the game, and the simulation shows how often a regular player can afford one.
+
+## M12 — Decorations and themes
+- Decoration slots per location (plants, posters, a cat, a coffee machine) and whole-shop themes, bought with golden screws, kept across sales.
+- Each gives a small bonus (+2–5% income or faster customers), shown before buying.
+- **Done when:** a bought decoration shows in the shop scene and its bonus shows in income.
+
+## M13 — Head office (research)
+- A research tree unlocked by the first sale. Every reputation point earned also gives a research point; spending them never lowers the reputation bonus.
+- Branches such as speed, offline, parts and orders.
+- **Done when:** a second run with research reaches the first run's peak faster than without (simulation).
+
+## Later
+- Named technicians with a personality and a perk, earned from orders and milestones and levelled with parts (no random packs). Only if the game still needs depth after M13.
