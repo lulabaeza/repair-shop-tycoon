@@ -1,6 +1,6 @@
 {
   "name": "repair-shop-tycoon",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A relaxing idle game about growing a kitchen-table phone repair stall into a chain of repair shops. Web app (Vite + TypeScript + PixiJS), played as a PWA.",
   "scripts": {
     "dev": "vite",

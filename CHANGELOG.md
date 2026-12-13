@@ -1,5 +1,9 @@
 # Changelog
 
+## Release 0.2.0 (2026-12-13)
+
+- Android app (versionCode 2) and web version with M10 (orders, golden screws) and M11 (boosts).
+
 ## M11 — Boosts (2026-12-13)
 
 - Spend golden screws in the Orders sheet: ×5 income for 30 minutes or 2 hours of play, or a time warp paying 1 or 4 hours of income at once (`src/core/boosts.ts`). Two taps to buy ("Sure?").
