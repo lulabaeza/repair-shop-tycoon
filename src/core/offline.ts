@@ -52,6 +52,8 @@ export function computeOffline(
   if (!Number.isFinite(rawSeconds) || rawSeconds < 0) {
     return { awaySeconds: 0, seconds: 0, capped: false, clockWentBack: rawSeconds < 0, earned: 0, repairs: 0, anyManager, parts: {} };
   }
+  // The income boost is paused while the game is closed, so it doesn't count here.
+  state = { ...state, incomeBoostSeconds: 0 };
   const cap = offlineCapSeconds(config);
   const seconds = Math.min(rawSeconds, cap);
   let rate = 0;

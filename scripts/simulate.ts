@@ -1,11 +1,12 @@
 /// <reference types="node" />
 /**
- * Run: npm run simulate [-- --goal | --idle | --no-boost] [--hours=72]
+ * Run: npm run simulate [-- --goal | --idle | --no-boost] [--hours=72] [--spend=none|warp|boost]
+ *      npm run simulate -- --screws   (golden screws earned, and what spending them does to pacing)
  * Prints when things unlock in a greedy headless playthrough vs the pacing targets.
  */
 import { economy } from '../src/core/config';
 import { formatDuration, formatNumber } from '../src/core/format';
-import { defaultSimOptions, prestigeCheck, simulate, type PlayerStyle } from './simulation';
+import { defaultSimOptions, prestigeCheck, simulate, type PlayerStyle, type SpendStyle } from './simulation';
 
 // Reference: the "unlocks at" column of the pacing table in docs/economy.md (an upper bound:
 // it assumes 10 technicians on the newest device only). Targets, not balance numbers.
@@ -52,7 +53,31 @@ if (args.includes('--prestige')) {
   process.exit(0);
 }
 
-const result = simulate(defaultSimOptions({ player, maxSeconds: hours * 3600 }));
+const spendArg = args.find((a) => a.startsWith('--spend='));
+const spend = (spendArg?.split('=')[1] ?? 'none') as SpendStyle;
+if (!['none', 'warp', 'boost'].includes(spend)) throw new Error(`Bad --spend value: ${spendArg}`);
+
+if (args.includes('--screws')) {
+  // Golden screws (M11): how many a player gets, and what spending them all does to pacing.
+  const sale = (sp: SpendStyle, p: PlayerStyle) =>
+    simulate(defaultSimOptions({ player: p, spend: sp, maxSeconds: 4 * 86400, checkpoints: [3600, 4 * 3600, 86400, 2 * 86400] }));
+  console.log('\nGolden screws — nonstop players. Screws earned (never spent), then the first suggested sale when spending them all.\n');
+  console.log('Player  Screws 1h  4h    1d    2d    Sale (none)  Sale (warps)  boosts  Sale (income boosts)  boosts');
+  for (const p of ['goal', 'idle'] as const) {
+    const none = sale('none', p);
+    const warp = sale('warp', p);
+    const boost = sale('boost', p);
+    const at = (k: number) => String(none.snapshots[k]?.goldenScrews ?? '-').padEnd(5);
+    const fmt = (r: typeof none) => (r.firsts['sale-suggested'] === undefined ? 'not in 4d' : formatDuration(r.firsts['sale-suggested']));
+    console.log(
+      [p.padEnd(6), at(0).padStart(9), at(1), at(2), at(3), fmt(none).padStart(11), fmt(warp).padStart(13), String(warp.boostsBought).padStart(6), fmt(boost).padStart(21), String(boost.boostsBought).padStart(6)].join('  '),
+    );
+  }
+  console.log('');
+  process.exit(0);
+}
+
+const result = simulate(defaultSimOptions({ player, maxSeconds: hours * 3600, spend }));
 const { firsts } = result;
 const targets = economy.pacingTargets;
 
@@ -125,15 +150,17 @@ for (const r of rows) console.log(line(r));
 
 console.log('\nSnapshots');
 const deviceIds = economy.devices.map((d) => d.id);
-const snapHeader = ['Time', 'Income/s', 'Lifetime', ...economy.devices.map((d) => d.name)];
+const snapHeader = ['Time', 'Income/s', 'Lifetime', 'Screws', ...economy.devices.map((d) => d.name)];
 const snapRows = result.snapshots.map((sn) => [
   formatDuration(sn.t),
   formatNumber(sn.incomePerSecond, 1),
   formatNumber(sn.lifetimeEarnings),
+  String(sn.goldenScrews),
   ...deviceIds.map((id) => String(sn.technicians[id] ?? 0)),
 ]);
 const sw = snapHeader.map((h, i) => Math.max(h.length, ...snapRows.map((r) => r[i]!.length)));
 const sline = (r: string[]) => r.map((c, i) => (i === 0 ? c.padEnd(sw[i]!) : c.padStart(sw[i]!))).join('  ');
 console.log(sline(snapHeader));
 for (const r of snapRows) console.log(sline(r));
-console.log('\nTechnician columns are counts owned. Income/s includes what the player earns by hand (hand repairs or bench boost).\n');
+console.log('\nTechnician columns are counts owned. Income/s includes what the player earns by hand (hand repairs or bench boost).');
+console.log('Screws: golden screws from orders (handed in as they finish) and run milestones, never spent; no welcome-back gifts.\n');

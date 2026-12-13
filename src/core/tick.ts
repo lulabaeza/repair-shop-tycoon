@@ -27,10 +27,23 @@ export function tickDetailed(
   config: EconomyConfig = economy,
 ): { state: GameState; finds: SalvageFind[] } {
   if (!(dtSeconds > 0)) return { state, finds: [] };
+  // The income boost runs out part-way: tick up to that moment boosted, the rest without.
+  if (state.incomeBoostSeconds > 0 && dtSeconds > state.incomeBoostSeconds) {
+    const first = tickDetailed(state, state.incomeBoostSeconds, options, config);
+    const rest = tickDetailed(first.state, dtSeconds - state.incomeBoostSeconds, options, config);
+    return { state: rest.state, finds: [...first.finds, ...rest.finds] };
+  }
   const income = totalIncomePerSecond(state, options.boostedDeviceId ?? null, config) * dtSeconds;
   const earned = countTechnicianRepairs(earn(state, income), dtSeconds, { boostedDeviceId: options.boostedDeviceId ?? null }, config);
   const salvaged = benchSalvage(earned, dtSeconds, undefined, config);
-  return { state: { ...salvaged.state, playTimeSeconds: state.playTimeSeconds + dtSeconds }, finds: salvaged.finds };
+  return {
+    state: {
+      ...salvaged.state,
+      playTimeSeconds: state.playTimeSeconds + dtSeconds,
+      incomeBoostSeconds: Math.max(0, state.incomeBoostSeconds - dtSeconds),
+    },
+    finds: salvaged.finds,
+  };
 }
 
 export function tick(

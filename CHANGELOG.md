@@ -1,5 +1,12 @@
 # Changelog
 
+## M11 — Boosts (2026-12-13)
+
+- Spend golden screws in the Orders sheet: ×5 income for 30 minutes or 2 hours of play, or a time warp paying 1 or 4 hours of income at once (`src/core/boosts.ts`). Two taps to buy ("Sure?").
+- The boost timer only runs while the game is open; buying more adds time (up to 4 hours). A glowing "×5 · 29m 58s" chip under the coin counter opens the boosts.
+- Balance: the simulation now hands in orders, collects run milestones and can spend screws (`npm run simulate -- --screws`). Orders lengthened to 20 / 60 / 180 minutes and boosts priced (warps 10 / 35, ×5 boosts 35 / 120 screws) so spending every screw makes a nonstop player's first sale ~25% sooner (was ~5x with M10's numbers).
+- Save v8 (migration from v7). Unit tests (`tests/boosts.test.ts`, config cases) and browser tests (`tests/e2e/boosts.spec.ts`).
+
 ## M10 — Orders and golden screws (2026-12-13)
 
 - Golden screws: a second currency earned only by playing, kept across sales (`state.goldenScrews`).

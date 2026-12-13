@@ -27,6 +27,7 @@ import {
 import { createInitialState, type GameState } from './state';
 import { claimAchievements } from './achievements';
 import { sellToChain } from './prestige';
+import { buyBoost } from './boosts';
 import { claimOrder, fillOrders, isOrderDone, readyOrders, swapOrder } from './orders';
 import { claimRunMilestones, welcomeGift } from './runMilestones';
 import { stepFixed, tick, TICK_SECONDS } from './tick';
@@ -50,7 +51,9 @@ export type GameEvent =
   /** A run milestone paid out (golden screws); `previousBest` is the record before this run. */
   | { type: 'run-milestone'; id: string; reward: number; seconds: number; previousBest: number | undefined }
   /** Golden screws from the welcome-back gift. */
-  | { type: 'gift'; screws: number };
+  | { type: 'gift'; screws: number }
+  /** A boost was bought; `coins` is what a time warp paid (0 for an income boost). */
+  | { type: 'boost'; id: string; coins: number };
 
 export type Purchase = 'technicians' | 'device' | 'location' | 'tool' | 'manager' | 'gadget';
 
@@ -242,6 +245,17 @@ export class Game {
     const next = swapOrder(this.state, orderId, this.random, this.config);
     if (next === this.state) return false;
     this.state = next;
+    return true;
+  }
+
+  /** Spend golden screws on a boost (see core/boosts.ts). */
+  buyBoost(id: string): boolean {
+    const next = buyBoost(this.state, id, this.config);
+    if (next === this.state) return false;
+    const coins = next.coins - this.state.coins;
+    this.state = next;
+    this.emit({ type: 'boost', id, coins });
+    this.checkProgress();
     return true;
   }
 

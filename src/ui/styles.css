@@ -1578,3 +1578,103 @@ body {
 .gift-line .screw {
   margin: 0 2px;
 }
+
+/* ---------- boosts (M11) ---------- */
+
+.hud-left {
+  position: relative;
+}
+
+.boost-chip {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 6px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--coin);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 3px 0 rgba(138, 100, 20, 0.35);
+  pointer-events: auto;
+  cursor: pointer;
+  animation: boost-glow 2.4s ease-in-out infinite;
+}
+
+.boost-chip[hidden] {
+  display: none;
+}
+
+@keyframes boost-glow {
+  50% {
+    box-shadow:
+      0 3px 0 rgba(138, 100, 20, 0.35),
+      0 0 0 4px rgba(242, 193, 78, 0.35);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .boost-chip {
+    animation: none;
+  }
+}
+
+.boost-running {
+  margin: 0;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #fbf0d4;
+  font-size: 14px;
+  font-weight: 800;
+  color: var(--coin-text);
+}
+
+.boost-running[hidden] {
+  display: none;
+}
+
+.boost-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.boost-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px;
+  border-radius: 16px;
+  background: var(--wall);
+}
+
+.boost-tile.income .row-name::before {
+  content: '⚡ ';
+}
+
+.boost-tile.warp .row-name::before {
+  content: '⏩ ';
+}
+
+.boost-note {
+  min-height: 2.6em;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--coin-text);
+}
+
+.boost-btn {
+  width: 100%;
+  margin-top: 4px;
+  min-height: 48px;
+}
+
+.buy-btn.confirm {
+  background: var(--terracotta, #e59a7a);
+  box-shadow: 0 3px 0 rgba(150, 80, 50, 0.35);
+}

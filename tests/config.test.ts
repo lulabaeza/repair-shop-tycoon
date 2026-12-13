@@ -97,6 +97,10 @@ describe('economy.json loader', () => {
       ['run milestones out of order', (j) => j.runMilestones.reverse(), /strictly increasing/],
       ['duplicate run milestone', (j) => j.runMilestones.push({ ...j.runMilestones[0], earnings: 1e30 }), /runMilestones has duplicate id/],
       ['fractional welcome gift', (j) => (j.goldenScrews.welcomeGiftScrews = 0.5), /welcomeGiftScrews must be an integer/],
+      ['boost that does nothing', (j) => (j.boosts.incomeMultiplier = 1), /incomeMultiplier must be > 1/],
+      ['boost longer than the maximum', (j) => (j.boosts.items[0].minutes = 9999), /must fit in maxActiveHours/],
+      ['unknown boost kind', (j) => (j.boosts.items[0].kind = 'nap'), /must be "income" or "warp"/],
+      ['free boost', (j) => (j.boosts.items[0].cost = 0), /cost must be >= 1/],
       ['bad pacing range', (j) => (j.pacingTargets.storefrontMinutes = [45, 30]), /storefrontMinutes\[1\] must be >= 45/],
     ];
 

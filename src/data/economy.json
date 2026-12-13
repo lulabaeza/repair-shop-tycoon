@@ -185,9 +185,9 @@
     "slots": 3,
     "kindWeights": { "repair-device": 0.5, "hand-repairs": 0.25, "earn": 0.25 },
     "sizes": [
-      { "id": "small", "weight": 0.45, "minutes": 5, "minCount": 5, "handRepairs": 3, "reward": 1 },
-      { "id": "medium", "weight": 0.35, "minutes": 15, "minCount": 10, "handRepairs": 6, "reward": 2 },
-      { "id": "large", "weight": 0.2, "minutes": 45, "minCount": 20, "handRepairs": 12, "reward": 4 }
+      { "id": "small", "weight": 0.45, "minutes": 20, "minCount": 5, "handRepairs": 3, "reward": 1 },
+      { "id": "medium", "weight": 0.35, "minutes": 60, "minCount": 10, "handRepairs": 6, "reward": 2 },
+      { "id": "large", "weight": 0.2, "minutes": 180, "minCount": 20, "handRepairs": 12, "reward": 4 }
     ]
   },
   "_runMilestonesNote": "Coins earned in this run (since the last sale). Each pays golden screws once per run; the fastest time to each is kept as a personal best.",
@@ -197,6 +197,17 @@
     { "id": "run-10b", "earnings": 10000000000, "reward": 3 },
     { "id": "run-1t", "earnings": 1000000000000, "reward": 5 }
   ],
+  "boosts": {
+    "_note": "Bought with golden screws. 'income' items multiply all income (technicians and hand repairs) by incomeMultiplier for 'minutes' of play: the timer only runs while the game is open, and buying more adds time up to maxActiveHours. 'warp' items pay 'hours' of the current passive income at once.",
+    "incomeMultiplier": 5,
+    "maxActiveHours": 4,
+    "items": [
+      { "id": "boost-30m", "kind": "income", "minutes": 30, "cost": 35 },
+      { "id": "boost-2h", "kind": "income", "minutes": 120, "cost": 120 },
+      { "id": "warp-1h", "kind": "warp", "hours": 1, "cost": 10 },
+      { "id": "warp-4h", "kind": "warp", "hours": 4, "cost": 35 }
+    ]
+  },
   "prestige": {
     "name": "Sell to a chain",
     "currency": "reputation",

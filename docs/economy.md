@@ -118,7 +118,7 @@ Bench salvage also runs offline for managed locations (same capped seconds as of
 
 ## Golden screws, orders and run milestones (M10)
 
-Golden screws are earned, never bought. They don't change income yet (boosts in M11 will), so pacing is unchanged.
+Golden screws are earned, never bought, and spent on boosts (below).
 
 ```
 order target   repair-device:  max(minCount, nice(technician repairs/s of that device × minutes × 60))
@@ -134,8 +134,36 @@ welcome gift   away ≥ welcomeGiftMinAwayHours → welcomeGiftScrews (no streak
 
 | Size | Weight | Minutes of current speed | Min repairs | By hand | Reward |
 | --- | --- | --- | --- | --- | --- |
-| small | 0.45 | 5 | 5 | 3 | 1 |
-| medium | 0.35 | 15 | 10 | 6 | 2 |
-| large | 0.2 | 45 | 20 | 12 | 4 |
+| small | 0.45 | 20 | 5 | 3 | 1 |
+| medium | 0.35 | 60 | 10 | 6 | 2 |
+| large | 0.2 | 180 | 20 | 12 | 4 |
+
+(Lengthened in M11 from 5 / 15 / 45 minutes: see the boosts section.)
 
 Run milestones: 1M (+1), 100M (+2), 10B (+3), 1T (+5) coins in one run. Saves from before M10 get the screws for milestones already passed, with no record time (unknown).
+
+## Boosts (M11)
+
+```
+income boost   all income (technicians and hand repairs) × incomeMultiplier (5) for `minutes` of play
+               the timer only runs while the game is open; offline earnings ignore it
+               buying more adds time, up to maxActiveHours (4) in total
+time warp      coins = passive income/s (without the boost) × hours × 3600, paid at once
+```
+
+| Item | Gives | Cost | Hours of income per screw |
+| --- | --- | --- | --- |
+| ×5 income, 30 min | +2 h of income | 35 | 0.057 |
+| ×5 income, 2 hours | +8 h of income | 120 | 0.067 |
+| Time warp, 1 hour | 1 h | 10 | 0.1 |
+| Time warp, 4 hours | 4 h | 35 | 0.114 |
+
+**How it was tuned** (`npm run simulate -- --screws`): the simulation hands in orders as they finish, swaps away fix-by-hand orders while not repairing by hand, collects run milestones (no welcome-back gifts), and optionally spends every screw on the best-value warp or income boost.
+
+| Nonstop player | Screws 1h | 4h | 1 day | 2 days | First sale suggested: never spending | all on warps | all on income boosts |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| goal-follower | 20 | 50 | 182 | 326 | 1d 22h | 1d 10h (17 warps) | 1d 11h (5 boosts) |
+| idle | 19 | 37 | 151 | 291 | 3d 10h | 2d 04h | 2d 18h |
+
+With M10's first numbers (orders of 5 / 15 / 45 minutes) a nonstop player earned ~20 screws an hour, and spending them on warps cut the first sale from 1d 22h to 8h 46m. Longer orders and the prices above make spending everything about 25% faster for a nonstop goal-follower (the target, chosen by the player), whether on warps or income boosts. Income boosts are priced higher per hour than warps because ×5 compounds: it lands while the shop is buying, and the purchases keep paying. Idle players gain more from warps (~37%), since warps pay passive income they'd otherwise wait for; players who check in a few times a day earn far fewer screws (orders still progress while away where a manager is on duty).
+

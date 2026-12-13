@@ -62,7 +62,7 @@ From a friend's feedback, checked against the pillars (see `docs/decisions.md`).
 - **Done when:** a new player gets a first order within a minute, the board fills as the shop grows, and old saves load with screws for milestones already passed.
 
 ## M11 — Boosts
-- Boosts bought with golden screws (or given by orders): ×5 income for a while, stored until the player chooses to use them, never expiring unused.
+- Boosts bought with golden screws: ×5 income for a while (30 minutes or 2 hours of play; the timer pauses while the game is closed). Screws never expire, so they are the "stored boosts".
 - Time warps: instantly get N hours of income.
 - Later, the natural place for an optional rewarded ad.
 - **Done when:** a boost changes income as shown, survives closing the game, and the simulation shows how often a regular player can afford one.

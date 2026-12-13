@@ -5,7 +5,7 @@
 import { economy, type EconomyConfig, type OrderKind } from './config';
 
 /** Bump when GameState's shape changes, and add a migration in save.ts. */
-export const SAVE_VERSION = 7;
+export const SAVE_VERSION = 8;
 
 export interface DeviceState {
   unlocked: boolean;
@@ -78,6 +78,8 @@ export interface GameState {
   runMilestones: Record<string, boolean>;
   /** Fastest run time (seconds of play) to each run milestone. Kept across runs. */
   bestRunTimes: Record<string, number>;
+  /** Seconds of play left on the income boost (0 = none). Only runs while the game is open. */
+  incomeBoostSeconds: number;
 }
 
 /** The location every run starts in: the first one that is free. */
@@ -130,6 +132,7 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
     nextOrderId: 1,
     runMilestones,
     bestRunTimes: {},
+    incomeBoostSeconds: 0,
   };
 }
 

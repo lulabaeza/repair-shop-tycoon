@@ -19,7 +19,7 @@ Vite + TypeScript + PixiJS, tests with Vitest and Playwright.
 | `npm test` | Unit tests (game logic in `src/core/`) |
 | `npm run e2e` | Browser tests at phone size, including the offline app |
 | `npm run build` | Production build in `dist/` |
-| `npm run simulate -- --goal` | Balance simulation against the pacing targets (`--prestige` for runs after selling) |
+| `npm run simulate -- --goal` | Balance simulation against the pacing targets (`--prestige` for runs after selling, `--screws` for golden screws and boosts) |
 | `npm run icons` | Redraw the app icons in `public/` and the Android icon/splash sources in `assets/` |
 | `npm run android:apk` | Build the Android app: `apk/repair-shop-tycoon-<version>.apk` |
 | `npm run android:open` | Open the Android project in Android Studio (emulator, debugging) |

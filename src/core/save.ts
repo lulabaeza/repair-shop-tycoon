@@ -77,6 +77,11 @@ const MIGRATIONS: Record<number, (save: Json) => Json> = {
       state: { ...state, saveVersion: 7, goldenScrews: 0, deviceRepairs: {}, orders: [], nextOrderId: 1, runMilestones: {}, bestRunTimes: {} },
     };
   },
+  // v7 → v8 (M11): seconds left on the income boost.
+  7: (save) => {
+    const state = (save['state'] ?? {}) as Json;
+    return { ...save, saveVersion: 8, state: { ...state, saveVersion: 8, incomeBoostSeconds: 0 } };
+  },
 };
 
 function isObj(v: unknown): v is Json {
@@ -160,6 +165,11 @@ function normalizeState(raw: unknown, config: EconomyConfig): GameState {
     state.runMilestones[m.id] = flag(reachedIn[m.id], `runMilestones.${m.id}`);
     if (bestIn[m.id] !== undefined) state.bestRunTimes[m.id] = count(bestIn[m.id], `bestRunTimes.${m.id}`);
   }
+  // Never more than the config allows (it may have been lowered since).
+  state.incomeBoostSeconds = Math.min(
+    raw['incomeBoostSeconds'] === undefined ? 0 : count(raw['incomeBoostSeconds'], 'incomeBoostSeconds'),
+    config.boosts.maxActiveHours * 3600,
+  );
   state.orders = normalizeOrders(raw['orders'], config);
   state.nextOrderId = Math.max(
     raw['nextOrderId'] === undefined ? 1 : count(raw['nextOrderId'], 'nextOrderId', true),

@@ -36,6 +36,24 @@ import { tick } from '../src/core/tick';
 import { addParts, craftGadget, rarePart } from '../src/core/workshop';
 import { earningsForReputation, sellToChain, suggestedGain } from '../src/core/prestige';
 import { claimAchievements } from '../src/core/achievements';
+import { claimOrder, fillOrders, isOrderDone, swapOrder } from '../src/core/orders';
+import { claimRunMilestones } from '../src/core/runMilestones';
+import { boostBlock, buyBoost } from '../src/core/boosts';
+
+/** Small seeded random (mulberry32), so order draws are the same every run. */
+function seeded(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** Longest stretch simulated in one go, so orders are handed in about when they finish. */
+const MAX_STEP_SECONDS = 120;
 
 export type PlayerStyle = 'goal' | 'active' | 'no-boost' | 'idle';
 
@@ -49,7 +67,14 @@ export interface SimOptions {
   initial?: GameState;
   /** Stop once this run's earnings reach this (recorded as firsts['peak']). */
   stopAtLifetime?: number;
+  /**
+   * What the player spends golden screws on: nothing, time warps, or income boosts (always
+   * saving for the item with the most hours of income per screw).
+   */
+  spend?: SpendStyle;
 }
+
+export type SpendStyle = 'none' | 'warp' | 'boost';
 
 export interface SimEvent {
   t: number;
@@ -63,6 +88,8 @@ export interface Snapshot {
   incomePerSecond: number;
   lifetimeEarnings: number;
   technicians: Record<string, number>;
+  /** Golden screws earned so far (the sim never spends them). */
+  goldenScrews: number;
 }
 
 export interface SimResult {
@@ -71,6 +98,8 @@ export interface SimResult {
   events: SimEvent[];
   snapshots: Snapshot[];
   purchases: number;
+  /** Boosts bought with golden screws. */
+  boostsBought: number;
   final: GameState;
 }
 
@@ -215,6 +244,16 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
   const handParts: Record<string, number> = {};
   /** Fractional hand repairs not yet counted. */
   let handRepairCarry = 0;
+  const random = seeded(1);
+  // The item worth the most hours of income per screw (an income boost adds multiplier − 1).
+  const spend = opts.spend ?? 'none';
+  const worth = (b: (typeof config.boosts.items)[number]) =>
+    (b.kind === 'warp' ? b.hours : (b.minutes / 60) * (config.boosts.incomeMultiplier - 1)) / b.cost;
+  const spendItem =
+    spend === 'none'
+      ? undefined
+      : config.boosts.items.filter((b) => (spend === 'warp' ? b.kind === 'warp' : b.kind === 'income')).sort((a, b) => worth(b) - worth(a))[0];
+  let spent = 0;
 
   // Lifetime-earnings thresholds to time exactly (reputation 1, mall kiosk cost).
   const lifetimeMarks: { key: string; value: number }[] = [
@@ -245,6 +284,7 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
       incomePerSecond: effectiveRate(s, player, config),
       lifetimeEarnings: s.lifetimeEarnings,
       technicians,
+      goldenScrews: s.goldenScrews,
     });
   };
 
@@ -288,6 +328,25 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
       }
     }
     claim();
+    screws(handDevice !== null);
+  };
+
+  /**
+   * Golden screws, like a player who checks the board: run milestones pay, finished orders are
+   * handed in, and fix-by-hand orders are swapped away while the player isn't repairing by hand.
+   */
+  const screws = (repairingByHand: boolean) => {
+    s = claimRunMilestones(s, config).state;
+    s = fillOrders(s, random, config);
+    for (const o of [...s.orders]) {
+      if (isOrderDone(s, o)) s = claimOrder(s, o.id, random, config);
+      else if (o.kind === 'hand-repairs' && !repairingByHand) s = swapOrder(s, o.id, random, config);
+    }
+    if (spendItem && boostBlock(s, spendItem, config) === null && (spendItem.kind === 'warp' || s.incomeBoostSeconds === 0)) {
+      s = buyBoost(s, spendItem.id, config);
+      mark(`spent:${spendItem.id}`, `bought ${spendItem.id}`);
+      spent++;
+    }
   };
 
   /** Award achievements as the real game does after every change. */
@@ -301,18 +360,23 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
   const advance = (dt: number) => {
     const end = t + dt;
     while (nextCheckpoint < checkpoints.length && checkpoints[nextCheckpoint]! <= end) {
+      while (checkpoints[nextCheckpoint]! - t > MAX_STEP_SECONDS) advanceRaw(MAX_STEP_SECONDS);
       advanceRaw(checkpoints[nextCheckpoint]! - t);
       snapshot();
       nextCheckpoint++;
     }
+    while (end - t > MAX_STEP_SECONDS) advanceRaw(MAX_STEP_SECONDS);
     advanceRaw(end - t);
   };
 
   /** Buy now (topping up a few ms if float rounding leaves us a hair short) and record firsts. */
   const buy = (option: Option) => {
     let next = option.apply(s);
-    for (let i = 0; next === s && i < 10; i++) {
-      advance(0.01);
+    // Top up: float rounding can leave a hair short, and an income boost running out during the
+    // wait makes the real wait longer than planned.
+    for (let i = 0; next === s && i < 1000; i++) {
+      const rate = effectiveRate(s, player, config);
+      advance(Math.max(0.01, rate > 0 ? (option.cost - s.coins) / rate : 0.01));
       next = option.apply(s);
     }
     if (next === s) throw new Error(`Simulation stuck: could not afford "${option.label}"`);
@@ -404,7 +468,7 @@ export function simulate(opts: SimOptions = defaultSimOptions()): SimResult {
     nextCheckpoint++;
   }
 
-  return { firsts, events, snapshots, purchases, final: s };
+  return { firsts, events, snapshots, purchases, boostsBought: spent, final: s };
 }
 
 export interface PrestigeCheck {

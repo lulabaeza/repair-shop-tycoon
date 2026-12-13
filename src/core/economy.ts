@@ -93,6 +93,11 @@ export function managerMultiplier(state: GameState, locationId: string, config: 
   return state.managers[locationId] ? 1 + (config.managers.incomeBonus[locationId] ?? 0) : 1;
 }
 
+/** × incomeMultiplier while an income boost runs, else 1. */
+export function boostMultiplier(state: GameState, config: EconomyConfig = economy): number {
+  return state.incomeBoostSeconds > 0 ? config.boosts.incomeMultiplier : 1;
+}
+
 export function reputationMultiplier(reputation: number, config: EconomyConfig = economy): number {
   return 1 + reputation * config.prestige.incomeBonusPerPoint;
 }
@@ -117,6 +122,7 @@ export function deviceIncomePerSecond(
     managerMultiplier(state, d.location, config) *
     reputationMultiplier(state.reputation, config) *
     achievementMultiplier(state, config) *
+    boostMultiplier(state, config) *
     boost
   );
 }
@@ -156,7 +162,8 @@ export function manualRepairPayout(state: GameState, deviceId: string, config: E
     gadgetMultiplier(state, deviceId, config) *
     managerMultiplier(state, d.location, config) *
     reputationMultiplier(state.reputation, config) *
-    achievementMultiplier(state, config)
+    achievementMultiplier(state, config) *
+    boostMultiplier(state, config)
   );
 }
 

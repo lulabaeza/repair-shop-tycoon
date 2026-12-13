@@ -24,7 +24,7 @@ import { MapSheet } from './ui/map';
 import { WorkshopSheet } from './ui/workshop';
 import { Music } from './audio/music';
 import { getAchievement } from './core/achievements';
-import { economy } from './core/config';
+import { economy, getBoostItem } from './core/config';
 import { formatDuration, formatNumber, setNumberStyle } from './core/format';
 import { readMusicOn, readNumberStyle } from './platform/preferences';
 import { setUpBackButton } from './platform/backButton';
@@ -87,6 +87,7 @@ async function start(): Promise<void> {
       }),
     () => map.open(),
     () => workshop.open(),
+    () => orders.open(),
   );
   const panel: UpgradePanel = new UpgradePanel(
     appEl,
@@ -171,6 +172,18 @@ async function start(): Promise<void> {
             ? `New best: ${formatDuration(e.seconds)}!`
             : `Best: ${formatDuration(e.previousBest)}.`;
       announce(`${formatNumber(m.earnings)} coins this run! +${screwsText(e.reward)}. ${record}`);
+    }
+  });
+  game.on((e) => {
+    if (e.type !== 'boost') return;
+    const b = getBoostItem(e.id);
+    sound.play('unlock');
+    if (b.kind === 'warp') {
+      celebrateOpening();
+      hud.bump();
+      showToast(appEl, `Time warp! ${b.hours} ${b.hours === 1 ? 'hour' : 'hours'} of work done in a blink: +${formatNumber(e.coins)} coins.`, 4000);
+    } else {
+      showToast(appEl, `Everything earns ×${economy.boosts.incomeMultiplier} for ${formatDuration(game.state.incomeBoostSeconds)} of play!`, 4000);
     }
   });
   const pendingToasts: string[] = [];

@@ -149,6 +149,19 @@ export interface RunMilestoneConfig {
   reward: number;
 }
 
+export type BoostItemConfig =
+  /** × incomeMultiplier on all income for `minutes` of play. */
+  | { id: string; kind: 'income'; minutes: number; cost: number }
+  /** `hours` of the current passive income, paid at once. */
+  | { id: string; kind: 'warp'; hours: number; cost: number };
+
+export interface BoostsConfig {
+  incomeMultiplier: number;
+  /** Buying more income boost adds time, up to this much in total. */
+  maxActiveHours: number;
+  items: BoostItemConfig[];
+}
+
 export interface ManualRepairConfig {
   /** Pause after a customer leaves before the next one walks in. */
   customerArrivalSeconds: number;
@@ -176,6 +189,7 @@ export interface EconomyConfig {
   goldenScrews: GoldenScrewsConfig;
   orders: OrdersConfig;
   runMilestones: RunMilestoneConfig[];
+  boosts: BoostsConfig;
   prestige: PrestigeConfig;
   manualRepair: ManualRepairConfig;
   pacingTargets: PacingTargets;
@@ -497,6 +511,31 @@ function parseRunMilestones(v: unknown): RunMilestoneConfig[] {
   return list;
 }
 
+function parseBoosts(v: unknown): BoostsConfig {
+  const p = 'boosts';
+  const o = obj(v, p);
+  const maxActiveHours = num(o, 'maxActiveHours', p, { gt: 0 });
+  const items = arr(o['items'], `${p}.items`).map((x, i): BoostItemConfig => {
+    const ip = `${p}.items[${i}]`;
+    const io = obj(x, ip);
+    const id = str(io, 'id', ip);
+    const cost = num(io, 'cost', ip, { min: 1, integer: true });
+    switch (io['kind']) {
+      case 'income': {
+        const minutes = num(io, 'minutes', ip, { gt: 0 });
+        if (minutes > maxActiveHours * 60) fail(`${ip}.minutes`, `must fit in maxActiveHours (${maxActiveHours}h)`);
+        return { id, kind: 'income', minutes, cost };
+      }
+      case 'warp':
+        return { id, kind: 'warp', hours: num(io, 'hours', ip, { gt: 0 }), cost };
+      default:
+        fail(`${ip}.kind`, 'must be "income" or "warp"');
+    }
+  });
+  uniqueIds(items, `${p}.items`);
+  return { incomeMultiplier: num(o, 'incomeMultiplier', p, { gt: 1 }), maxActiveHours, items };
+}
+
 function parseManualRepair(v: unknown): ManualRepairConfig {
   const p = 'manualRepair';
   const o = obj(v, p);
@@ -564,6 +603,7 @@ export function parseEconomy(raw: unknown): EconomyConfig {
     goldenScrews: parseGoldenScrews(root['goldenScrews']),
     orders: parseOrders(root['orders']),
     runMilestones: parseRunMilestones(root['runMilestones']),
+    boosts: parseBoosts(root['boosts']),
     prestige: parsePrestige(root['prestige']),
     manualRepair: parseManualRepair(root['manualRepair']),
     pacingTargets: parsePacing(root['pacingTargets']),
@@ -595,4 +635,10 @@ export function getLocation(id: string, config: EconomyConfig = economy): Locati
   const l = config.locations.find((x) => x.id === id);
   if (!l) throw new Error(`Unknown location "${id}"`);
   return l;
+}
+
+export function getBoostItem(id: string, config: EconomyConfig = economy): BoostItemConfig {
+  const b = config.boosts.items.find((x) => x.id === id);
+  if (!b) throw new Error(`Unknown boost "${id}"`);
+  return b;
 }

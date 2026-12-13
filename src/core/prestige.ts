@@ -67,5 +67,7 @@ export function sellToChain(state: GameState, config: EconomyConfig = economy): 
     deviceRepairs: { ...fresh.deviceRepairs, ...state.deviceRepairs },
     nextOrderId: state.nextOrderId,
     bestRunTimes: { ...state.bestRunTimes },
+    // Boost time already bought carries on in the new shop.
+    incomeBoostSeconds: state.incomeBoostSeconds,
   };
 }

@@ -6,7 +6,8 @@
 import type { PointData } from 'pixi.js';
 import type { SoundManager } from '../audio/sound';
 import { totalIncomePerSecond } from '../core/economy';
-import { formatNumber } from '../core/format';
+import { economy } from '../core/config';
+import { formatDuration, formatNumber } from '../core/format';
 import type { Game } from '../core/game';
 import { craftableCount } from '../core/workshop';
 import type { CoinSink } from '../render/repairCloseup';
@@ -32,7 +33,8 @@ export class Hud implements CoinSink {
   private readonly rateValue: HTMLElement;
   private readonly workshopButton: HTMLButtonElement;
   private readonly workshopBadge: HTMLElement;
-  private last = { coins: '', rate: '', workshop: '' };
+  private readonly boostChip: HTMLButtonElement;
+  private last = { coins: '', rate: '', workshop: '', boost: '' };
 
   constructor(
     private readonly app: HTMLElement,
@@ -42,14 +44,19 @@ export class Hud implements CoinSink {
     private readonly onSettings: () => void,
     private readonly onMap: () => void,
     private readonly onWorkshop: () => void,
+    /** The running-boost chip was tapped (opens the boosts). */
+    private readonly onBoostChip: () => void,
   ) {
     hud.innerHTML = `
-      <div class="coin-pill" role="status" aria-label="Coins">
-        <span class="coin" aria-hidden="true"></span>
-        <span class="coin-text">
-          <span class="coins-value">0</span>
-          <span class="rate-value"></span>
-        </span>
+      <div class="hud-left">
+        <div class="coin-pill" role="status" aria-label="Coins">
+          <span class="coin" aria-hidden="true"></span>
+          <span class="coin-text">
+            <span class="coins-value">0</span>
+            <span class="rate-value"></span>
+          </span>
+        </div>
+        <button class="boost-chip" type="button" hidden></button>
       </div>
       <div class="hud-buttons">
         <button class="icon-btn workshop-btn" type="button" aria-label="Workshop" hidden>${TOOLBOX}<span class="badge" hidden></span></button>
@@ -67,6 +74,11 @@ export class Hud implements CoinSink {
     el<HTMLButtonElement>(hud, '.map-btn').addEventListener('click', () => {
       this.sound.play('click');
       this.onMap();
+    });
+    this.boostChip = el<HTMLButtonElement>(hud, '.boost-chip');
+    this.boostChip.addEventListener('click', () => {
+      this.sound.play('click');
+      this.onBoostChip();
     });
     this.workshopButton = el<HTMLButtonElement>(hud, '.workshop-btn');
     this.workshopBadge = el(hud, '.workshop-btn .badge');
@@ -105,6 +117,16 @@ export class Hud implements CoinSink {
     const state = this.game.state;
     const rate = totalIncomePerSecond(state, this.game.boostedDeviceId());
     this.set('rate', this.rateValue, rate > 0 ? `+${formatNumber(rate, 1)}/s` : '');
+
+    // While an income boost runs: "×5 · 29m 58s" under the coin counter.
+    const left = state.incomeBoostSeconds;
+    const boost = left > 0 ? `×${economy.boosts.incomeMultiplier} · ${formatDuration(left)}` : '';
+    if (boost !== this.last.boost) {
+      this.last.boost = boost;
+      this.boostChip.hidden = boost === '';
+      this.boostChip.textContent = boost;
+      this.boostChip.setAttribute('aria-label', boost ? `Income ×${economy.boosts.incomeMultiplier} for ${formatDuration(left)} more` : '');
+    }
 
     // The workshop button appears with the first part; the badge counts gadgets ready to build.
     const found = Object.values(state.parts).some((n) => n > 0) || Object.values(state.gadgets).some(Boolean);
