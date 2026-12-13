@@ -884,6 +884,11 @@ export class RepairCloseup {
     this.deps.onClosed();
   }
 
+  /** Android back button: same as "Back to shop" (ignored while the repair is wrapping up). */
+  goBack(): void {
+    this.cancel();
+  }
+
   private cancel(): void {
     if (this.finishing || !this.root.visible) return;
     this.deps.tweener.cancelAll(this);

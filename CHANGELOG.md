@@ -1,5 +1,12 @@
 # Changelog
 
+## Android app (2026-12-13)
+
+- Capacitor 9 wrapper (`android/`, app id `com.repairshoptycoon.game`), portrait only, cream splash, adaptive launcher icon drawn from the same SVG art (`npm run icons` → `assets/` → `capacitor-assets`).
+- `npm run android:apk` builds a sideloadable debug APK into `apk/`. Checked on an API 37 emulator: shop loads, taps work, repair close-up opens.
+- Android back button (`@capacitor/app`, `src/platform/backButton.ts`): closes an open sheet, leaves the repair close-up for the shop, and on the shop sends the app to the background.
+- The service worker is not registered inside the app (the game ships in the APK; updates come as a new APK).
+
 ## M1 — Project skeleton (2026-12-12)
 
 - Vite + TypeScript (strict, `noUncheckedIndexedAccess`) + PixiJS v8 + Vitest. Scripts: `dev`, `build`, `preview`, `test`, `typecheck`.

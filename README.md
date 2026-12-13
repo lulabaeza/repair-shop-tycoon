@@ -20,10 +20,22 @@ Vite + TypeScript + PixiJS, tests with Vitest and Playwright.
 | `npm run e2e` | Browser tests at phone size, including the offline app |
 | `npm run build` | Production build in `dist/` |
 | `npm run simulate -- --goal` | Balance simulation against the pacing targets (`--prestige` for runs after selling) |
-| `npm run icons` | Redraw the app icons in `public/` |
+| `npm run icons` | Redraw the app icons in `public/` and the Android icon/splash sources in `assets/` |
+| `npm run android:apk` | Build the Android app: `apk/repair-shop-tycoon-<version>.apk` |
+| `npm run android:open` | Open the Android project in Android Studio (emulator, debugging) |
 
 Every push to `master` runs the unit tests, builds, and publishes to GitHub Pages
 (`.github/workflows/deploy.yml`).
+
+## Android app (APK)
+
+The same game wrapped with Capacitor (`android/`, `capacitor.config.ts`). Needs Android Studio
+(for the SDK and its bundled Java). `npm run android:apk` builds the web app, copies it into
+`android/` and produces a debug-signed APK in `apk/`. Send that file to a friend: on the phone,
+open it and allow "Install unknown apps" when asked. The app's save is separate from the
+browser version: use the save code in Settings to carry a shop across.
+
+After changing the icon, run `npm run icons` then `npx capacitor-assets generate --android`.
 
 ## Docs
 

@@ -4,7 +4,7 @@
  *   npm run icons
  * Output goes to public/ and is committed.
  */
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { chromium } from '@playwright/test';
 
 const C = {
@@ -50,15 +50,32 @@ const ROUNDED = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 const FULL = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
   <rect width="512" height="512" fill="${C.wall}"/>${ART}</svg>`;
 
+/** Android adaptive icon (Capacitor): the launcher crops to its own shape, so the art is shrunk into the safe zone. */
+const ADAPTIVE_FG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <g transform="translate(256 256) scale(0.72) translate(-256 -256)">${ART}</g></svg>`;
+const ADAPTIVE_BG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="${C.wall}"/></svg>`;
+/** Launch splash: the icon art small in the middle of a cream screen. */
+const SPLASH = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="${C.wall}"/>
+  <g transform="translate(256 256) scale(0.3) translate(-256 -256)">${ART}</g></svg>`;
+
 const outputs: { file: string; svg: string; size: number }[] = [
   { file: 'pwa-192x192.png', svg: ROUNDED, size: 192 },
   { file: 'pwa-512x512.png', svg: ROUNDED, size: 512 },
   { file: 'maskable-512x512.png', svg: FULL, size: 512 },
   { file: 'apple-touch-icon.png', svg: FULL, size: 180 },
   { file: 'favicon-48x48.png', svg: ROUNDED, size: 48 },
+  // Sources for `npx capacitor-assets generate --android` (output is under ../assets/, not public/).
+  { file: '../assets/icon-only.png', svg: FULL, size: 1024 },
+  { file: '../assets/icon-foreground.png', svg: ADAPTIVE_FG, size: 1024 },
+  { file: '../assets/icon-background.png', svg: ADAPTIVE_BG, size: 1024 },
+  { file: '../assets/splash.png', svg: SPLASH, size: 2732 },
+  { file: '../assets/splash-dark.png', svg: SPLASH, size: 2732 },
 ];
 
 async function main(): Promise<void> {
+  mkdirSync('assets', { recursive: true });
   writeFileSync('public/favicon.svg', ROUNDED.trim() + '\n');
   const browser = await chromium.launch();
   try {

@@ -16,9 +16,20 @@ export interface ModalHandle {
 }
 
 let current: ModalHandle | null = null;
+let currentDismissable = false;
 
 export function isModalOpen(): boolean {
   return current !== null;
+}
+
+/**
+ * Android back button: closes the open modal the way the backdrop would. Returns true when a
+ * modal was open (back is used up, even if this modal must be closed with its own button).
+ */
+export function dismissCurrentModal(): boolean {
+  if (!current) return false;
+  if (currentDismissable) current.close();
+  return true;
 }
 
 export function openModal(app: HTMLElement, opts: ModalOptions): ModalHandle {
@@ -56,6 +67,7 @@ export function openModal(app: HTMLElement, opts: ModalOptions): ModalHandle {
   });
   document.addEventListener('keydown', onKey);
   current = handle;
+  currentDismissable = opts.dismissable !== false;
   card.focus({ preventScroll: true });
   return handle;
 }

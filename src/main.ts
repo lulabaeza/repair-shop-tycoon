@@ -27,6 +27,7 @@ import { getAchievement } from './core/achievements';
 import { economy } from './core/config';
 import { setNumberStyle } from './core/format';
 import { readMusicOn, readNumberStyle } from './platform/preferences';
+import { setUpBackButton } from './platform/backButton';
 import { setUpOfflinePlay } from './platform/pwa';
 import { achievementBonusText, achievementText, openAchievements } from './ui/achievements';
 import { bonusText, SellSheet } from './ui/sell';
@@ -236,6 +237,7 @@ async function start(): Promise<void> {
   if (loaded.unreadable) showToast(appEl, 'Your old save couldn’t be read, so a new shop opened. A copy was kept.', 6000);
   persistence.attach(game, welcome);
   setUpOfflinePlay(appEl, () => persistence.save());
+  setUpBackButton({ closeup });
 
   const resize = () => {
     const w = Math.max(1, sceneEl.clientWidth);
