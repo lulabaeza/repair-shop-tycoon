@@ -27,7 +27,7 @@ export interface KeyValueStore {
 export type LoadResult =
   | { kind: 'none' }
   | { kind: 'ok'; save: SaveFile; migratedFrom: number | null }
-  | { kind: 'error'; error: string; raw: string };
+  | { kind: 'error'; error: string; raw: string; backupKept: boolean };
 
 export class SaveError extends Error {}
 
@@ -248,15 +248,23 @@ export function writeSave(store: KeyValueStore, state: GameState, now: number): 
 }
 
 /** Read the save. An unreadable one is copied to BACKUP_KEY so it's never lost. */
-export function readSave(store: KeyValueStore, config: EconomyConfig = economy): LoadResult {
+export function readSave(store: KeyValueStore, config: EconomyConfig = economy, keepBackup = true): LoadResult {
   const raw = store.getItem(SAVE_KEY);
   if (raw === null) return { kind: 'none' };
   try {
     const { save, migratedFrom } = parseSave(raw, config);
     return { kind: 'ok', save, migratedFrom };
   } catch (e) {
-    store.setItem(BACKUP_KEY, raw);
-    return { kind: 'error', error: e instanceof Error ? e.message : String(e), raw };
+    let backupKept = false;
+    try {
+      if (keepBackup) {
+        store.setItem(BACKUP_KEY, raw);
+        backupKept = true;
+      }
+    } catch {
+      // The caller must preserve the original save when this copy fails.
+    }
+    return { kind: 'error', error: e instanceof Error ? e.message : String(e), raw, backupKept };
   }
 }
 

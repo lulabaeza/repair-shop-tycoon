@@ -184,9 +184,15 @@ function confirmImport(deps: SettingsDeps, code: string, msg: HTMLElement): void
     el('p', 'modal-text', 'The shop on this device will be replaced by the one in the save code. This can’t be undone.'),
   );
   const row = el('div', 'modal-actions');
+  const error = el('p', 'modal-note');
+  error.setAttribute('role', 'status');
   row.append(
     button('modal-btn', 'Keep this shop', () => modal.close()),
-    button('modal-btn primary', 'Replace', () => deps.persistence.importAndReload(code)),
+    button('modal-btn primary', 'Replace', () => {
+      if (!deps.persistence.importAndReload(code)) {
+        error.textContent = 'Couldn’t write the save code to this device. Your current shop is still open.';
+      }
+    }),
   );
-  modal.card.append(row);
+  modal.card.append(row, error);
 }

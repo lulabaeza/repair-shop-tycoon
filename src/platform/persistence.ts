@@ -4,24 +4,12 @@
  * The rules live in core/save.ts and core/offline.ts; this file only wires them to the page.
  */
 import { computeOffline, type OfflineResult } from '../core/offline';
-import { exportCode, importCode, readSave, writeSave, type KeyValueStore, type LoadResult } from '../core/save';
+import { economy } from '../core/config';
+import { exportCode, importCode, readSave, serializeSave, SAVE_KEY, type LoadResult } from '../core/save';
 import type { Game } from '../core/game';
 import type { GameState } from '../core/state';
 
 const AUTOSAVE_MS = 10_000;
-
-/** localStorage, or an in-memory stand-in if storage is blocked (private mode quirks). */
-function browserStore(): KeyValueStore {
-  try {
-    const probe = '__rst_probe__';
-    localStorage.setItem(probe, '1');
-    localStorage.removeItem(probe);
-    return localStorage;
-  } catch {
-    const mem = new Map<string, string>();
-    return { getItem: (k) => mem.get(k) ?? null, setItem: (k, v) => void mem.set(k, v), removeItem: (k) => void mem.delete(k) };
-  }
-}
 
 export interface LoadedGame {
   state: GameState | null;
@@ -32,23 +20,68 @@ export interface LoadedGame {
 }
 
 export class Persistence {
-  readonly store: KeyValueStore = browserStore();
   private game: Game | null = null;
   /** Epoch ms of the last write (offline time counts from here). */
   private lastSavedAt = Date.now();
   /** When true, nothing is written (used right before a deliberate reload). */
   private frozen = false;
   private hiddenAt: number | null = null;
+  private releaseWriter: (() => void) | null = null;
+  private expectedSave: string | null = null;
+  private blocked: string | null = null;
 
-  constructor(private readonly now: () => number = () => Date.now()) {}
+  constructor(
+    private readonly report: (message: string | null) => void,
+    private readonly now: () => number = () => Date.now(),
+  ) {}
+
+  /** Take ownership before loading the save. Other tabs can preview the shop. */
+  async claimWriter(): Promise<void> {
+    if (!navigator.locks) {
+      this.block('This browser cannot safely save this shop.');
+      return;
+    }
+    await new Promise<void>((ready) => {
+      void navigator.locks.request(SAVE_KEY, { ifAvailable: true }, (lock) => {
+        if (!lock) {
+          this.block('Another tab owns this shop. Close it and reload here to save progress.');
+          ready();
+          return;
+        }
+        return new Promise<void>((release) => {
+          this.releaseWriter = release;
+          ready();
+        });
+      }).catch(() => {
+        this.block('Couldn’t open this shop for saving. Reload to try again.');
+        ready();
+      });
+    });
+  }
+
+  private block(message: string): void {
+    this.blocked = message;
+    this.report(message);
+  }
 
   /** Read the save and work out the time away. Call before creating the Game. */
   load(): LoadedGame {
-    const r: LoadResult = readSave(this.store);
-    if (r.kind === 'none') return { state: null, offline: null, unreadable: false };
+    const empty = { state: null, offline: null, unreadable: false };
+    let r: LoadResult;
+    try {
+      this.expectedSave = localStorage.getItem(SAVE_KEY);
+      // Only the active writer may create a backup during recovery.
+      r = readSave(localStorage, economy, !this.blocked);
+    } catch {
+      this.block('Couldn’t read this device’s saved shop. Reload when storage is available.');
+      return empty;
+    }
+    if (r.kind === 'none') return empty;
     if (r.kind === 'error') {
-      console.warn(`Save could not be read (${r.error}); a backup was kept and a new shop started.`);
-      return { state: null, offline: null, unreadable: true };
+      if (!r.backupKept && !this.blocked) {
+        this.block('Couldn’t back up the unreadable save. The original is protected. Free up storage and reload.');
+      }
+      return { ...empty, unreadable: r.backupKept };
     }
     const offline = computeOffline(r.save.state, r.save.lastSavedAt, this.now());
     return { state: r.save.state, offline, unreadable: false };
@@ -79,18 +112,39 @@ export class Persistence {
         this.save();
       }
     });
-    window.addEventListener('pagehide', () => this.save());
+    window.addEventListener('pagehide', () => {
+      if (this.hiddenAt === null) this.save();
+      this.frozen = true;
+      this.releaseWriter?.();
+    });
+    window.addEventListener('pageshow', (event) => {
+      if (event.persisted) location.reload();
+    });
   }
 
   save(): void {
-    if (!this.game || this.frozen) return;
+    if (!this.game || this.frozen || this.blocked) return;
     const now = this.now();
+    if (this.tryWrite(this.game.state, now)) this.lastSavedAt = now;
+  }
+
+  private tryWrite(state: GameState, now: number): boolean {
+    if (this.blocked || this.frozen || !this.releaseWriter) return false;
     try {
-      writeSave(this.store, this.game.state, now);
-      this.lastSavedAt = now;
+      // This also catches writes from older game builds that don't take the lock.
+      if (localStorage.getItem(SAVE_KEY) !== this.expectedSave) {
+        this.block('The saved shop changed in another tab. Reload to use the latest save.');
+        return false;
+      }
+      const serialized = serializeSave(state, now);
+      localStorage.setItem(SAVE_KEY, serialized);
+      this.expectedSave = serialized;
+      this.report(null);
+      return true;
     } catch (e) {
-      // Storage full or blocked: keep playing; the next save tries again.
       console.warn('Saving failed', e);
+      this.report('Progress could not be saved to this device.');
+      return false;
     }
   }
 
@@ -103,18 +157,21 @@ export class Persistence {
    * Replace the shop with one from a save code, then reload. Throws SaveError for a bad code
    * (nothing is changed then). The imported shop starts its offline clock now.
    */
-  importAndReload(code: string): void {
+  importAndReload(code: string): boolean {
     const save = importCode(code);
-    this.frozen = true;
-    writeSave(this.store, save.state, this.now());
-    location.reload();
+    return this.replaceAndReload(save.state, this.now());
   }
 
   /** Debug: pretend the player closed the game `seconds` ago, then reload. */
   debugAwayAndReload(seconds: number): void {
     if (!this.game) return;
+    this.replaceAndReload(this.game.state, this.now() - seconds * 1000);
+  }
+
+  private replaceAndReload(state: GameState, now: number): boolean {
+    if (!this.tryWrite(state, now)) return false;
     this.frozen = true;
-    writeSave(this.store, this.game.state, this.now() - seconds * 1000);
     location.reload();
+    return true;
   }
 }

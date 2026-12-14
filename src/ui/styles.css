@@ -1678,3 +1678,18 @@ body {
   background: var(--terracotta, #e59a7a);
   box-shadow: 0 3px 0 rgba(150, 80, 50, 0.35);
 }
+.save-status {
+  position: fixed;
+  z-index: 20;
+  top: max(0.5rem, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(28rem, calc(100% - 1rem));
+  margin: 0;
+  padding: 0.5rem 0.75rem;
+  color: #281c08;
+  background: #ffe4a3;
+  border-radius: 0.5rem;
+  text-align: center;
+  pointer-events: none;
+}

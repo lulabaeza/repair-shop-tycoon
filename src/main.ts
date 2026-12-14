@@ -58,7 +58,16 @@ async function start(): Promise<void> {
   await Promise.all(['600', '700', '800'].map((w) => document.fonts.load(`${w} 16px Nunito`)));
 
   setNumberStyle(readNumberStyle());
-  const persistence = new Persistence();
+  const saveStatus = document.createElement('p');
+  saveStatus.className = 'save-status';
+  saveStatus.setAttribute('role', 'status');
+  saveStatus.hidden = true;
+  appEl.append(saveStatus);
+  const persistence = new Persistence((message) => {
+    saveStatus.textContent = message ? `${message} Settings has your save code.` : '';
+    saveStatus.hidden = !message;
+  });
+  await persistence.claimWriter();
   const loaded = persistence.load();
   const game = new Game(loaded.state ?? undefined);
   const sound = new SoundManager();
