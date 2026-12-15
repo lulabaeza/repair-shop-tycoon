@@ -53,7 +53,7 @@ export function openBugReport(deps: BugReportDeps): void {
   const includeRow = el('label', 'check-row');
   const include = document.createElement('input');
   include.type = 'checkbox';
-  include.checked = true;
+  include.checked = false;
   includeRow.append(include, el('span', '', 'Include my save code, so they can see my exact shop'));
   c.append(includeRow);
 

@@ -3,7 +3,7 @@
 ## Google Play prep (2026-12-15)
 
 - `npm run android:aab` builds a release App Bundle signed with the upload key (android/keystore.properties or ANDROID_KEYSTORE_* env vars).
-- Privacy policy page at `privacy.html` for the store listing.
+- Privacy policy page at `privacy.html` for the store listing, also readable offline from Settings. Bug reports include a save code only when the player opts in.
 - Store graphics (`npm run store-assets`: icon, feature graphic, screenshots from a simulated mid-game shop) and listing text in `store/`.
 
 ## Release 0.2.0 (2026-12-13)

@@ -38,5 +38,13 @@ test('installable, and plays offline after the first visit', async ({ page, cont
   await expect(page.locator('canvas')).toBeVisible();
   await expect(page.locator('.goal')).toBeVisible();
   await expect(page.locator('.coins-value')).toBeVisible();
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Privacy policy' }).click();
+  const policy = page.getByRole('dialog', { name: 'Privacy policy' });
+  await expect(
+    policy.frameLocator('iframe').getByRole('heading', { name: 'Repair Shop Tycoon privacy policy' }),
+  ).toBeVisible();
+  await policy.getByRole('button', { name: 'Close privacy policy' }).click();
+  await expect(policy).toHaveCount(0);
   await context.setOffline(false);
 });

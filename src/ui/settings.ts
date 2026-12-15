@@ -161,6 +161,23 @@ export function openSettings(deps: SettingsDeps): void {
     }),
   );
 
+  c.append(
+    button('modal-btn', 'Privacy policy', () => {
+      deps.sound.play('click');
+      const policy = openModal(deps.app, { label: 'Privacy policy' });
+      const head = el('div', 'modal-head');
+      const close = button('modal-close', '✕', () => policy.close());
+      close.setAttribute('aria-label', 'Close privacy policy');
+      head.append(el('h2', 'modal-title', 'Privacy policy'), close);
+
+      // Read the packaged policy without leaving the game.
+      const frame = el('iframe', 'privacy-policy-frame');
+      frame.title = 'Repair Shop Tycoon privacy policy';
+      frame.src = `${import.meta.env.BASE_URL}privacy.html`;
+      policy.card.append(head, frame);
+    }),
+  );
+
   c.append(el('p', 'version', `Repair Shop Tycoon ${pkg.version}`));
 }
 
