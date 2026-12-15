@@ -14,7 +14,8 @@
     "e2e": "playwright test",
     "e2e:ui": "playwright test --ui",
     "android:sync": "npm run build && cap sync android",
-    "android:apk": "npm run android:sync && tsx scripts/android-apk.ts",
+    "android:apk": "npm run android:sync && tsx scripts/android-build.ts apk",
+    "android:aab": "npm run android:sync && tsx scripts/android-build.ts aab",
     "android:open": "cap open android"
   },
   "type": "module",

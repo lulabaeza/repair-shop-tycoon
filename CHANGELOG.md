@@ -1,5 +1,10 @@
 # Changelog
 
+## Google Play prep (2026-12-15)
+
+- `npm run android:aab` builds a release App Bundle signed with the upload key (android/keystore.properties or ANDROID_KEYSTORE_* env vars).
+- Privacy policy page at `privacy.html` for the store listing.
+
 ## Release 0.2.0 (2026-12-13)
 
 - Android app (versionCode 2) and web version with M10 (orders, golden screws) and M11 (boosts).

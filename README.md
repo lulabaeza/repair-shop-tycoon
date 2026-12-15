@@ -37,6 +37,34 @@ browser version: use the save code in Settings to carry a shop across.
 
 After changing the icon, run `npm run icons` then `npx capacitor-assets generate --android`.
 
+### Google Play release
+
+Google Play takes an App Bundle (`.aab`) signed with your **upload key**. Make the key once, with
+the Java that comes with Android Studio, and keep it outside the repository:
+
+```powershell
+& "C:\Program Files\Android\Android Studio\jbr\bin\keytool.exe" -genkeypair -v -keystore "$HOME\keys\repair-shop-tycoon-upload.jks" -alias upload -keyalg RSA -keysize 2048 -validity 10000
+```
+
+It asks for a password and a name; remember the password. Back the `.jks` file and its password
+up somewhere safe (a password manager). Then create `android/keystore.properties` (gitignored):
+
+```properties
+storeFile=C:/Users/<you>/keys/repair-shop-tycoon-upload.jks
+storePassword=<password>
+keyAlias=upload
+keyPassword=<password>
+```
+
+`npm run android:aab` then builds `apk/repair-shop-tycoon-<version>.aab`, ready to upload. Bump
+`versionCode` (and `versionName`) in `android/app/build.gradle` for every upload. For CI, set
+`ANDROID_KEYSTORE_FILE`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
+`ANDROID_KEY_PASSWORD` instead of the file. Use Play App Signing (the default): Google keeps the
+app signing key, and a lost upload key can be reset through Play Console support.
+
+The privacy policy for the store listing is `public/privacy.html`, published at
+https://lulabaeza.github.io/repair-shop-tycoon/privacy.html.
+
 ## Docs
 
 | File | What it is |

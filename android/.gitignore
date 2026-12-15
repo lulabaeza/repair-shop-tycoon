@@ -1,5 +1,10 @@
 # Using Android gitignore template: https://github.com/github/gitignore/blob/HEAD/Android.gitignore
 
+# Upload key for Google Play and its passwords: never commit these
+keystore.properties
+*.jks
+*.keystore
+
 # Built application files
 *.apk
 *.aar
