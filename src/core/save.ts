@@ -82,6 +82,11 @@ const MIGRATIONS: Record<number, (save: Json) => Json> = {
     const state = (save['state'] ?? {}) as Json;
     return { ...save, saveVersion: 8, state: { ...state, saveVersion: 8, incomeBoostSeconds: 0 } };
   },
+  // v8 → v9 (M12): decorations and themes (none owned yet, the default theme on).
+  8: (save) => {
+    const state = (save['state'] ?? {}) as Json;
+    return { ...save, saveVersion: 9, state: { ...state, saveVersion: 9, decor: {}, themes: {} } };
+  },
 };
 
 function isObj(v: unknown): v is Json {
@@ -170,6 +175,13 @@ function normalizeState(raw: unknown, config: EconomyConfig): GameState {
     raw['incomeBoostSeconds'] === undefined ? 0 : count(raw['incomeBoostSeconds'], 'incomeBoostSeconds'),
     config.boosts.maxActiveHours * 3600,
   );
+  const decorIn = isObj(raw['decor']) ? raw['decor'] : {};
+  for (const d of config.decor.items) state.decor[d.id] = flag(decorIn[d.id], `decor.${d.id}`);
+  const themesIn = isObj(raw['themes']) ? raw['themes'] : {};
+  for (const t of config.decor.themes) state.themes[t.id] = flag(themesIn[t.id], `themes.${t.id}`) || t.cost === 0;
+  // Wear a theme you own; anything else falls back to the default.
+  const wearing = raw['theme'];
+  if (typeof wearing === 'string' && state.themes[wearing]) state.theme = wearing;
   state.orders = normalizeOrders(raw['orders'], config);
   state.nextOrderId = Math.max(
     raw['nextOrderId'] === undefined ? 1 : count(raw['nextOrderId'], 'nextOrderId', true),

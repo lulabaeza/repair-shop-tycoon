@@ -162,6 +162,30 @@ export interface BoostsConfig {
   items: BoostItemConfig[];
 }
 
+/** One decoration: one per slot per location. Adds `incomeBonus` to that location's income. */
+export interface DecorItemConfig {
+  id: string;
+  location: string;
+  /** Which spot it fills (plant, poster, pet, coffee). Names and art live in data/decor.ts. */
+  slot: string;
+  /** Golden screws. */
+  cost: number;
+  incomeBonus: number;
+}
+
+/** A whole-shop look. The active theme adds `incomeBonus` to all income. */
+export interface ThemeConfig {
+  id: string;
+  cost: number;
+  incomeBonus: number;
+}
+
+export interface DecorConfig {
+  items: DecorItemConfig[];
+  /** The first theme is the free default. */
+  themes: ThemeConfig[];
+}
+
 export interface ManualRepairConfig {
   /** Pause after a customer leaves before the next one walks in. */
   customerArrivalSeconds: number;
@@ -190,6 +214,7 @@ export interface EconomyConfig {
   orders: OrdersConfig;
   runMilestones: RunMilestoneConfig[];
   boosts: BoostsConfig;
+  decor: DecorConfig;
   prestige: PrestigeConfig;
   manualRepair: ManualRepairConfig;
   pacingTargets: PacingTargets;
@@ -536,6 +561,45 @@ function parseBoosts(v: unknown): BoostsConfig {
   return { incomeMultiplier: num(o, 'incomeMultiplier', p, { gt: 1 }), maxActiveHours, items };
 }
 
+function parseDecor(v: unknown, locationIds: ReadonlySet<string>): DecorConfig {
+  const p = 'decor';
+  const o = obj(v, p);
+  const items = arr(o['items'], `${p}.items`).map((x, i): DecorItemConfig => {
+    const ip = `${p}.items[${i}]`;
+    const io = obj(x, ip);
+    const location = str(io, 'location', ip);
+    if (!locationIds.has(location)) fail(`${ip}.location`, `is not a location ("${location}")`);
+    return {
+      id: str(io, 'id', ip),
+      location,
+      slot: str(io, 'slot', ip),
+      cost: num(io, 'cost', ip, { min: 1, integer: true }),
+      incomeBonus: num(io, 'incomeBonus', ip, { gt: 0, max: 0.5 }),
+    };
+  });
+  uniqueIds(items, `${p}.items`);
+  const taken = new Set<string>();
+  for (const it of items) {
+    const key = `${it.location}/${it.slot}`;
+    if (taken.has(key)) fail(`${p}.items`, `has two decorations for ${key}`);
+    taken.add(key);
+  }
+  const themes = arr(o['themes'], `${p}.themes`).map((x, i): ThemeConfig => {
+    const ip = `${p}.themes[${i}]`;
+    const io = obj(x, ip);
+    return {
+      id: str(io, 'id', ip),
+      cost: num(io, 'cost', ip, { min: 0, integer: true }),
+      incomeBonus: num(io, 'incomeBonus', ip, { min: 0, max: 0.5 }),
+    };
+  });
+  if (themes.length === 0) fail(`${p}.themes`, 'must not be empty');
+  uniqueIds(themes, `${p}.themes`);
+  if (themes[0]!.cost !== 0 || themes[0]!.incomeBonus !== 0) fail(`${p}.themes[0]`, 'is the default theme: it must be free and give no bonus');
+  for (const [i, t] of themes.entries()) if (i > 0 && t.cost < 1) fail(`${p}.themes[${i}].cost`, 'must be >= 1');
+  return { items, themes };
+}
+
 function parseManualRepair(v: unknown): ManualRepairConfig {
   const p = 'manualRepair';
   const o = obj(v, p);
@@ -604,6 +668,7 @@ export function parseEconomy(raw: unknown): EconomyConfig {
     orders: parseOrders(root['orders']),
     runMilestones: parseRunMilestones(root['runMilestones']),
     boosts: parseBoosts(root['boosts']),
+    decor: parseDecor(root['decor'], locationIds),
     prestige: parsePrestige(root['prestige']),
     manualRepair: parseManualRepair(root['manualRepair']),
     pacingTargets: parsePacing(root['pacingTargets']),
@@ -641,4 +706,16 @@ export function getBoostItem(id: string, config: EconomyConfig = economy): Boost
   const b = config.boosts.items.find((x) => x.id === id);
   if (!b) throw new Error(`Unknown boost "${id}"`);
   return b;
+}
+
+export function getDecorItem(id: string, config: EconomyConfig = economy): DecorItemConfig {
+  const d = config.decor.items.find((x) => x.id === id);
+  if (!d) throw new Error(`Unknown decoration "${id}"`);
+  return d;
+}
+
+export function getTheme(id: string, config: EconomyConfig = economy): ThemeConfig {
+  const t = config.decor.themes.find((x) => x.id === id);
+  if (!t) throw new Error(`Unknown theme "${id}"`);
+  return t;
 }

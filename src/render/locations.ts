@@ -6,7 +6,7 @@
 import { Container, Graphics, Text } from 'pixi.js';
 import { getLocation } from '../core/config';
 import { palette } from './palette';
-import { makeCounter, makeFloor, makeKitchenTable, makeLamp, makePlant, makeShelf, makeWindow } from './shapes';
+import { makeCat, makeCoffeeMachine, makeCounter, makeFloor, makeKitchenTable, makeLamp, makePlant, makePoster, makeShelf, makeWindow } from './shapes';
 
 /** Where things go, in scene pixels. Shared by every location so taps and customers line up. */
 export interface LocationFrame {
@@ -31,16 +31,61 @@ export interface LocationArt {
   tableTopY: number;
 }
 
-export function makeLocationArt(locationId: string, f: LocationFrame): LocationArt {
-  if (locationId === 'storefront') return storefront(locationId, f);
-  if (locationId === 'mall-kiosk') return mallKiosk(locationId, f);
-  return kitchenTable(locationId, f);
+/** How the shop is dressed: the theme's colours and the decoration slots the player owns here. */
+export interface LocationLook {
+  wall: number;
+  floor: number;
+  /** Slot ids owned at this location (plant, poster, pet, coffee). */
+  decor: readonly string[];
+}
+
+export const DEFAULT_LOOK: LocationLook = { wall: palette.wall, floor: palette.floor, decor: [] };
+
+export function makeLocationArt(locationId: string, f: LocationFrame, look: LocationLook = DEFAULT_LOOK): LocationArt {
+  const art =
+    locationId === 'storefront'
+      ? storefront(locationId, f, look)
+      : locationId === 'mall-kiosk'
+        ? mallKiosk(locationId, f, look)
+        : kitchenTable(locationId, f, look);
+  addDecor(art, f, look);
+  return art;
+}
+
+/**
+ * The decorations the player bought, drawn over the location's own art. They sit on the free
+ * parts of the wall and floor: poster by the portrait, fern on the far left, cat by the table,
+ * coffee machine on the table's left end.
+ */
+function addDecor(art: LocationArt, f: LocationFrame, look: LocationLook): void {
+  const { w, h, u } = f;
+  const has = (slot: string) => look.decor.includes(slot);
+  if (has('poster')) {
+    const poster = makePoster(u * 0.1);
+    poster.position.set(w * 0.2, f.top + h * 0.2);
+    art.back.addChild(poster);
+  }
+  if (has('plant')) {
+    const fern = makePlant(u * 0.17);
+    fern.position.set(w * 0.07, h * 0.98);
+    art.back.addChild(fern);
+  }
+  if (has('pet')) {
+    const cat = makeCat(u * 0.11);
+    cat.position.set(w * 0.87, h * 0.985);
+    art.back.addChild(cat);
+  }
+  if (has('coffee')) {
+    const machine = makeCoffeeMachine(u * 0.12);
+    machine.position.set(f.tableX - f.tableW * 0.4, art.tableTopY);
+    art.back.addChild(machine);
+  }
 }
 
 // ---------- shared pieces ----------
 
-function wall(f: LocationFrame): Graphics {
-  return new Graphics().rect(0, 0, f.w, f.h).fill(palette.wall);
+function wall(f: LocationFrame, look: LocationLook): Graphics {
+  return new Graphics().rect(0, 0, f.w, f.h).fill(look.wall);
 }
 
 /** Small wooden name sign, centred on (0,0). */
@@ -65,10 +110,10 @@ function backCounter(f: LocationFrame, width = f.w + 8): Container {
 
 // ---------- kitchen table ----------
 
-function kitchenTable(locationId: string, f: LocationFrame): LocationArt {
+function kitchenTable(locationId: string, f: LocationFrame, look: LocationLook): LocationArt {
   const { w, h, u } = f;
   const back = new Container();
-  back.addChild(wall(f));
+  back.addChild(wall(f, look));
 
   const name = sign(locationId, f);
   name.position.set(w * 0.5, f.top + h * 0.14);
@@ -76,7 +121,7 @@ function kitchenTable(locationId: string, f: LocationFrame): LocationArt {
   win.position.set(w * 0.5, f.top + h * 0.235);
   const shelf = makeShelf(u * 0.2);
   shelf.position.set(w * 0.84, f.top + h * 0.255);
-  back.addChild(name, win, shelf, makeFloor(w, f.counterTop + f.counterH, h));
+  back.addChild(name, win, shelf, makeFloor(w, f.counterTop + f.counterH, h, look.floor));
 
   const plant = makePlant(u * 0.15);
   plant.position.set(w * 0.93, h * 0.98);
@@ -166,10 +211,10 @@ function repairCounter(w: number, height: number): Container {
   return c;
 }
 
-function storefront(locationId: string, f: LocationFrame): LocationArt {
+function storefront(locationId: string, f: LocationFrame, look: LocationLook): LocationArt {
   const { w, h, u } = f;
   const back = new Container();
-  back.addChild(wall(f));
+  back.addChild(wall(f, look));
 
   const win = shopWindow(Math.min(w * 0.48, u * 0.7), h * 0.14);
   win.position.set(w * 0.47, f.top + h * 0.245);
@@ -182,7 +227,7 @@ function storefront(locationId: string, f: LocationFrame): LocationArt {
 
   // Plank floor.
   const floorTop = f.counterTop + f.counterH;
-  back.addChild(makeFloor(w, floorTop, h));
+  back.addChild(makeFloor(w, floorTop, h, look.floor));
   const planks = new Graphics();
   const rows = 5;
   const rh = (h - floorTop) / rows;
@@ -218,10 +263,10 @@ function bench(w: number): Container {
   return c;
 }
 
-function mallKiosk(locationId: string, f: LocationFrame): LocationArt {
+function mallKiosk(locationId: string, f: LocationFrame, look: LocationLook): LocationArt {
   const { w, h, u } = f;
   const back = new Container();
-  back.addChild(wall(f));
+  back.addChild(wall(f, look));
 
   // Shopfronts across the concourse.
   const horizon = f.counterTop + f.counterH * 0.2;
@@ -238,7 +283,7 @@ function mallKiosk(locationId: string, f: LocationFrame): LocationArt {
 
   // Tiled floor.
   const tile = Math.max(28, w / 9);
-  const tiles = new Graphics().rect(0, horizon, w, h - horizon).fill(palette.floor);
+  const tiles = new Graphics().rect(0, horizon, w, h - horizon).fill(look.floor);
   for (let row = 0; horizon + row * tile < h; row++) {
     for (let col = row % 2; col * tile < w; col += 2) {
       tiles.rect(col * tile, horizon + row * tile, tile, Math.min(tile, h - horizon - row * tile)).fill({ color: palette.uiPanel, alpha: 0.4 });

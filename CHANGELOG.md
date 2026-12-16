@@ -1,5 +1,12 @@
 # Changelog
 
+## M12 — Decorations and themes (2026-12-16)
+
+- Decorate sheet (house button on the HUD): spend golden screws on a plant, poster, pet and coffee machine for each open shop, and on three whole-shop themes (`src/ui/decor.ts`, `src/core/decor.ts`). Each row shows its bonus before you buy; two taps to buy ("Sure?").
+- Decorations add +2–5% income at their own shop; the worn theme adds +3–5% to everything and can be switched for free. All kept when selling to a chain. Prices in `economy.json` under `decor`.
+- The shop scene draws what you own (fern, poster, cat, coffee machine) and re-colours walls and floor for the theme.
+- Save v9 (migration from v8). Unit tests (`tests/decor.test.ts`, config cases) and browser tests (`tests/e2e/decor.spec.ts`).
+
 ## Google Play prep (2026-12-15)
 
 - `npm run android:aab` builds a release App Bundle signed with the upload key (android/keystore.properties or ANDROID_KEYSTORE_* env vars).

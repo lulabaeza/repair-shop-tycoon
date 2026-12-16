@@ -33,6 +33,7 @@ import { achievementBonusText, achievementText, openAchievements } from './ui/ac
 import { bonusText, SellSheet } from './ui/sell';
 import { openSettings } from './ui/settings';
 import { GIFT_TEXT, shouldWelcome, showWelcomeBack } from './ui/welcomeBack';
+import { DecorSheet } from './ui/decor';
 import { OrdersSheet, orderTitle } from './ui/orders';
 import { screwsText } from './ui/screws';
 import { getRunMilestone } from './core/runMilestones';
@@ -97,6 +98,7 @@ async function start(): Promise<void> {
     () => map.open(),
     () => workshop.open(),
     () => orders.open(),
+    () => decor.open(),
   );
   const panel: UpgradePanel = new UpgradePanel(
     appEl,
@@ -109,6 +111,7 @@ async function start(): Promise<void> {
     () => orders.open(),
   );
   const orders = new OrdersSheet({ app: appEl, game, sound });
+  const decor = new DecorSheet({ app: appEl, game, sound });
   const sellSheet = new SellSheet({
     app: appEl,
     game,
@@ -316,6 +319,7 @@ async function start(): Promise<void> {
     workshop.update();
     sellSheet.update();
     orders.update();
+    decor.update();
   });
 
   if (import.meta.env.DEV) {

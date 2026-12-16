@@ -3,6 +3,7 @@
  */
 import { economy, getDevice, getLocation, type DeviceConfig, type EconomyConfig } from './config';
 import { achievementMultiplier } from './achievements';
+import { decorMultiplier } from './decor';
 import { getDeviceState, type GameState } from './state';
 
 // ---------- technician costs ----------
@@ -122,6 +123,7 @@ export function deviceIncomePerSecond(
     managerMultiplier(state, d.location, config) *
     reputationMultiplier(state.reputation, config) *
     achievementMultiplier(state, config) *
+    decorMultiplier(state, d.location, config) *
     boostMultiplier(state, config) *
     boost
   );
@@ -163,6 +165,7 @@ export function manualRepairPayout(state: GameState, deviceId: string, config: E
     managerMultiplier(state, d.location, config) *
     reputationMultiplier(state.reputation, config) *
     achievementMultiplier(state, config) *
+    decorMultiplier(state, d.location, config) *
     boostMultiplier(state, config)
   );
 }

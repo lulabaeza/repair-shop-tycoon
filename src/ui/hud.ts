@@ -16,6 +16,7 @@ const SPEAKER_ON = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden=
 const GEAR = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7z" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>`;
 const MAP = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 6.5 9 4.5l6 2 5.5-2v13l-5.5 2-6-2-5.5 2zM9 4.5v13M15 6.5v13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 const TOOLBOX = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3.5 9.5h17v9a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5zM9 9.5V7a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 7v2.5M3.5 13.5h17M10.5 12.5v2h3v-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
+const BRUSH = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 11.5 12 4l8 7.5V20H4zM9.5 20v-5.5h5V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></svg>`;
 const SPEAKER_OFF = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16.5 9.5l5 5M21.5 9.5l-5 5" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`;
 
 function el<T extends HTMLElement>(root: ParentNode, selector: string): T {
@@ -46,6 +47,8 @@ export class Hud implements CoinSink {
     private readonly onWorkshop: () => void,
     /** The running-boost chip was tapped (opens the boosts). */
     private readonly onBoostChip: () => void,
+    /** The Decorate button was tapped. */
+    private readonly onDecor: () => void,
   ) {
     hud.innerHTML = `
       <div class="hud-left">
@@ -60,6 +63,7 @@ export class Hud implements CoinSink {
       </div>
       <div class="hud-buttons">
         <button class="icon-btn workshop-btn" type="button" aria-label="Workshop" hidden>${TOOLBOX}<span class="badge" hidden></span></button>
+        <button class="icon-btn decor-btn" type="button" aria-label="Decorate">${BRUSH}</button>
         <button class="icon-btn map-btn" type="button" aria-label="Map">${MAP}</button>
         <button class="icon-btn mute-btn" type="button" aria-label="Sound on" aria-pressed="true"></button>
         <button class="icon-btn settings-btn" type="button" aria-label="Settings">${GEAR}</button>
@@ -74,6 +78,10 @@ export class Hud implements CoinSink {
     el<HTMLButtonElement>(hud, '.map-btn').addEventListener('click', () => {
       this.sound.play('click');
       this.onMap();
+    });
+    el<HTMLButtonElement>(hud, '.decor-btn').addEventListener('click', () => {
+      this.sound.play('click');
+      this.onDecor();
     });
     this.boostChip = el<HTMLButtonElement>(hud, '.boost-chip');
     this.boostChip.addEventListener('click', () => {

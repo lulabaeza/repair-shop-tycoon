@@ -5,7 +5,7 @@
 import { economy, type EconomyConfig, type OrderKind } from './config';
 
 /** Bump when GameState's shape changes, and add a migration in save.ts. */
-export const SAVE_VERSION = 8;
+export const SAVE_VERSION = 9;
 
 export interface DeviceState {
   unlocked: boolean;
@@ -80,6 +80,12 @@ export interface GameState {
   bestRunTimes: Record<string, number>;
   /** Seconds of play left on the income boost (0 = none). Only runs while the game is open. */
   incomeBoostSeconds: number;
+  /** Decorations bought (id → true). Kept across runs. */
+  decor: Record<string, boolean>;
+  /** Themes owned (id → true); the default is always owned. Kept across runs. */
+  themes: Record<string, boolean>;
+  /** The theme the shop wears now. */
+  theme: string;
 }
 
 /** The location every run starts in: the first one that is free. */
@@ -108,6 +114,10 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
   for (const d of config.devices) deviceRepairs[d.id] = 0;
   const runMilestones: Record<string, boolean> = {};
   for (const m of config.runMilestones) runMilestones[m.id] = false;
+  const decor: Record<string, boolean> = {};
+  for (const d of config.decor.items) decor[d.id] = false;
+  const themes: Record<string, boolean> = {};
+  for (const t of config.decor.themes) themes[t.id] = t.cost === 0;
   return {
     saveVersion: SAVE_VERSION,
     coins: 0,
@@ -133,6 +143,9 @@ export function createInitialState(config: EconomyConfig = economy): GameState {
     runMilestones,
     bestRunTimes: {},
     incomeBoostSeconds: 0,
+    decor,
+    themes,
+    theme: config.decor.themes[0]!.id,
   };
 }
 

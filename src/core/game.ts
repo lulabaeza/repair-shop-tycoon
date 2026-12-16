@@ -28,6 +28,7 @@ import { createInitialState, type GameState } from './state';
 import { claimAchievements } from './achievements';
 import { sellToChain } from './prestige';
 import { buyBoost } from './boosts';
+import { buyDecor, buyTheme, setTheme } from './decor';
 import { claimOrder, fillOrders, isOrderDone, readyOrders, swapOrder } from './orders';
 import { claimRunMilestones, welcomeGift } from './runMilestones';
 import { stepFixed, tick, TICK_SECONDS } from './tick';
@@ -53,7 +54,9 @@ export type GameEvent =
   /** Golden screws from the welcome-back gift. */
   | { type: 'gift'; screws: number }
   /** A boost was bought; `coins` is what a time warp paid (0 for an income boost). */
-  | { type: 'boost'; id: string; coins: number };
+  | { type: 'boost'; id: string; coins: number }
+  /** A decoration or theme was bought (a theme is put on at once), or an owned theme put on. */
+  | { type: 'decorated'; what: 'decor' | 'theme'; id: string };
 
 export type Purchase = 'technicians' | 'device' | 'location' | 'tool' | 'manager' | 'gadget';
 
@@ -256,6 +259,28 @@ export class Game {
     this.state = next;
     this.emit({ type: 'boost', id, coins });
     this.checkProgress();
+    return true;
+  }
+
+  /** Spend golden screws on a decoration (see core/decor.ts). */
+  buyDecor(id: string): boolean {
+    return this.decorate(buyDecor(this.state, id, this.config), 'decor', id);
+  }
+
+  /** Spend golden screws on a theme; it goes on at once. */
+  buyTheme(id: string): boolean {
+    return this.decorate(buyTheme(this.state, id, this.config), 'theme', id);
+  }
+
+  /** Put on a theme you own. */
+  wearTheme(id: string): boolean {
+    return this.decorate(setTheme(this.state, id, this.config), 'theme', id);
+  }
+
+  private decorate(next: GameState, what: 'decor' | 'theme', id: string): boolean {
+    if (next === this.state) return false;
+    this.state = next;
+    this.emit({ type: 'decorated', what, id });
     return true;
   }
 

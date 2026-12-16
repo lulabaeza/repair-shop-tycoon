@@ -103,9 +103,9 @@ export function makeShelf(w: number): Container {
 }
 
 /** Simple floor: a flat block with a skirting board. Drawn in absolute coords. */
-export function makeFloor(width: number, top: number, bottom: number): Graphics {
+export function makeFloor(width: number, top: number, bottom: number, color: number = palette.floor): Graphics {
   const g = new Graphics();
-  g.rect(0, top, width, bottom - top).fill(palette.floor);
+  g.rect(0, top, width, bottom - top).fill(color);
   g.rect(0, top - 6, width, 8).fill(palette.woodDark);
   return g;
 }
@@ -347,6 +347,56 @@ export function makeRobot(s: number): Container {
   g.circle(s * 0.15, -s * 0.57, s * 0.08).fill(palette.uiText);
   g.roundRect(-s * 0.03, -s * 1.05, s * 0.06, s * 0.2, s * 0.03).fill(palette.deviceDark);
   g.circle(0, -s * 1.08, s * 0.08).fill(palette.terracotta);
+  c.addChild(g);
+  return c;
+}
+
+// ---------- decorations (M12) ----------
+
+/** A framed wall poster with a little phone on it. Origin: centre. */
+export function makePoster(w: number): Container {
+  const c = new Container();
+  const h = w * 1.3;
+  const g = new Graphics();
+  g.roundRect(-w / 2, -h / 2, w, h, w * 0.08).fill(palette.woodDark);
+  g.roundRect(-w * 0.42, -h * 0.42, w * 0.84, h * 0.84, w * 0.05).fill(palette.uiPanel);
+  g.roundRect(-w * 0.17, -h * 0.3, w * 0.34, h * 0.46, w * 0.05).fill(palette.deviceBlueGray);
+  g.roundRect(-w * 0.13, -h * 0.26, w * 0.26, h * 0.32, w * 0.03).fill(palette.screenMint);
+  g.roundRect(-w * 0.3, h * 0.22, w * 0.6, h * 0.05, w * 0.025).fill(palette.terracotta);
+  g.roundRect(-w * 0.22, h * 0.31, w * 0.44, h * 0.04, w * 0.02).fill(palette.lilac);
+  c.addChild(g);
+  return c;
+}
+
+/** A sitting cat, tail curled. Origin: bottom-centre. */
+export function makeCat(s: number): Container {
+  const c = new Container();
+  c.addChild(groundShadow(s * 0.9, s * 0.12));
+  const g = new Graphics();
+  const fur = palette.deviceBlueGray;
+  g.ellipse(s * 0.05, -s * 0.28, s * 0.3, s * 0.28).fill(fur); // body
+  g.roundRect(s * 0.28, -s * 0.12, s * 0.38, s * 0.1, s * 0.05).fill(fur); // tail
+  g.circle(-s * 0.1, -s * 0.62, s * 0.2).fill(fur); // head
+  g.poly([-s * 0.28, -s * 0.74, -s * 0.24, -s * 0.94, -s * 0.12, -s * 0.78]).fill(fur); // ears
+  g.poly([s * 0.08, -s * 0.78, s * 0.04, -s * 0.94, -s * 0.12, -s * 0.78]).fill(fur);
+  g.ellipse(-s * 0.1, -s * 0.5, s * 0.1, s * 0.07).fill(palette.uiPanel); // muzzle
+  g.circle(-s * 0.17, -s * 0.64, s * 0.025).fill(palette.uiText);
+  g.circle(-s * 0.03, -s * 0.64, s * 0.025).fill(palette.uiText);
+  c.addChild(g);
+  return c;
+}
+
+/** A small coffee machine with a steaming cup. Origin: bottom-centre. */
+export function makeCoffeeMachine(s: number): Container {
+  const c = new Container();
+  const g = new Graphics();
+  g.roundRect(-s * 0.32, -s * 0.78, s * 0.64, s * 0.78, s * 0.1).fill(palette.deviceDark);
+  g.roundRect(-s * 0.26, -s * 0.7, s * 0.52, s * 0.22, s * 0.06).fill(palette.deviceBlueGray);
+  g.circle(-s * 0.12, -s * 0.59, s * 0.04).fill(palette.coin);
+  g.circle(s * 0.04, -s * 0.59, s * 0.04).fill(palette.screenMint);
+  g.roundRect(-s * 0.2, -s * 0.12, s * 0.4, s * 0.08, s * 0.03).fill(palette.woodDark); // drip tray
+  g.roundRect(-s * 0.1, -s * 0.28, s * 0.2, s * 0.17, s * 0.04).fill(palette.uiPanel); // cup
+  g.roundRect(-s * 0.04, -s * 0.46, s * 0.08, s * 0.1, s * 0.03).fill(palette.woodDark); // nozzle
   c.addChild(g);
   return c;
 }

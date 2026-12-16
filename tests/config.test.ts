@@ -101,6 +101,12 @@ describe('economy.json loader', () => {
       ['boost longer than the maximum', (j) => (j.boosts.items[0].minutes = 9999), /must fit in maxActiveHours/],
       ['unknown boost kind', (j) => (j.boosts.items[0].kind = 'nap'), /must be "income" or "warp"/],
       ['free boost', (j) => (j.boosts.items[0].cost = 0), /cost must be >= 1/],
+      ['decoration in an unknown location', (j) => (j.decor.items[0].location = 'moon'), /is not a location/],
+      ['two decorations in one slot', (j) => (j.decor.items[1].slot = j.decor.items[0].slot), /has two decorations for/],
+      ['free decoration', (j) => (j.decor.items[0].cost = 0), /cost must be >= 1/],
+      ['decoration with no bonus', (j) => (j.decor.items[0].incomeBonus = 0), /incomeBonus must be > 0/],
+      ['paid default theme', (j) => (j.decor.themes[0].cost = 5), /default theme: it must be free/],
+      ['free extra theme', (j) => (j.decor.themes[1].cost = 0), /cost must be >= 1/],
       ['bad pacing range', (j) => (j.pacingTargets.storefrontMinutes = [45, 30]), /storefrontMinutes\[1\] must be >= 45/],
     ];
 

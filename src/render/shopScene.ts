@@ -14,7 +14,8 @@ import { formatNumber } from '../core/format';
 import type { Game } from '../core/game';
 import { palette } from './palette';
 import type { Particles } from './particles';
-import { makeLocationArt } from './locations';
+import { decorLook } from './decorLook';
+import { makeLocationArt, type LocationLook } from './locations';
 import { PART_CONTENT } from '../data/workshop';
 import { makeBubble, makeCustomer, makeManagerPortrait, makeMiniDevice, makePartIcon, makeRobot, makeTechnician } from './shapes';
 import { ease, lerp, type Tweener } from './tween';
@@ -89,6 +90,8 @@ export class ShopScene {
   private portraitY = 0;
   /** The location and size the scene was last laid out for. */
   private location = '';
+  /** The theme and decorations the scene was drawn with (a change redraws it). */
+  private look: LocationLook | null = null;
   private size = { w: 0, h: 0 };
   private readonly bench = new Container();
   private geo: Geometry | null = null;
@@ -154,7 +157,8 @@ export class ShopScene {
     const tableX = w * 0.6;
     const floorY = h * 0.975;
     const top = this.deps.safeTop();
-    const art = makeLocationArt(this.location, { w, h, u, top, counterTop, counterH, tableX, tableW, floorY });
+    this.look = decorLook(this.deps.game.state, this.location);
+    const art = makeLocationArt(this.location, { w, h, u, top, counterTop, counterH, tableX, tableW, floorY }, this.look);
     this.staticLayer.addChild(art.back);
     this.counterLayer.addChild(art.counter);
     const tableTopY = art.tableTopY;
@@ -509,8 +513,17 @@ export class ShopScene {
     return c;
   }
 
+  /** Another shop, a new theme or a new decoration: draw the backdrop again. */
+  private needsRedraw(): boolean {
+    const state = this.deps.game.state;
+    if (state.currentLocation !== this.location) return true;
+    const now = decorLook(state, this.location);
+    const was = this.look;
+    return !was || now.wall !== was.wall || now.floor !== was.floor || now.decor.join() !== was.decor.join();
+  }
+
   update(dtSeconds: number): void {
-    if (this.geo && this.deps.game.state.currentLocation !== this.location) this.layout(this.size.w, this.size.h);
+    if (this.geo && this.needsRedraw()) this.layout(this.size.w, this.size.h);
     const g = this.geo;
     if (!g) return;
     this.time += dtSeconds;

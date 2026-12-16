@@ -208,6 +208,117 @@
       { "id": "warp-4h", "kind": "warp", "hours": 4, "cost": 35 }
     ]
   },
+  "decor": {
+    "_note": "Bought with golden screws, kept when selling. 'items' are decorations: one per slot per location (a plant, a poster, a pet, a coffee machine), each adding incomeBonus to the income of its own location (bonuses at a location add up). 'themes' restyle the whole shop; one is active at a time and switching is free. The active theme adds its incomeBonus to all income. The first theme is the free default.",
+    "items": [
+      {
+        "id": "kitchen-table-plant",
+        "location": "kitchen-table",
+        "slot": "plant",
+        "cost": 3,
+        "incomeBonus": 0.02
+      },
+      {
+        "id": "kitchen-table-poster",
+        "location": "kitchen-table",
+        "slot": "poster",
+        "cost": 5,
+        "incomeBonus": 0.03
+      },
+      {
+        "id": "kitchen-table-pet",
+        "location": "kitchen-table",
+        "slot": "pet",
+        "cost": 8,
+        "incomeBonus": 0.04
+      },
+      {
+        "id": "kitchen-table-coffee",
+        "location": "kitchen-table",
+        "slot": "coffee",
+        "cost": 12,
+        "incomeBonus": 0.05
+      },
+      {
+        "id": "storefront-plant",
+        "location": "storefront",
+        "slot": "plant",
+        "cost": 6,
+        "incomeBonus": 0.02
+      },
+      {
+        "id": "storefront-poster",
+        "location": "storefront",
+        "slot": "poster",
+        "cost": 10,
+        "incomeBonus": 0.03
+      },
+      {
+        "id": "storefront-pet",
+        "location": "storefront",
+        "slot": "pet",
+        "cost": 16,
+        "incomeBonus": 0.04
+      },
+      {
+        "id": "storefront-coffee",
+        "location": "storefront",
+        "slot": "coffee",
+        "cost": 24,
+        "incomeBonus": 0.05
+      },
+      {
+        "id": "mall-kiosk-plant",
+        "location": "mall-kiosk",
+        "slot": "plant",
+        "cost": 9,
+        "incomeBonus": 0.02
+      },
+      {
+        "id": "mall-kiosk-poster",
+        "location": "mall-kiosk",
+        "slot": "poster",
+        "cost": 15,
+        "incomeBonus": 0.03
+      },
+      {
+        "id": "mall-kiosk-pet",
+        "location": "mall-kiosk",
+        "slot": "pet",
+        "cost": 24,
+        "incomeBonus": 0.04
+      },
+      {
+        "id": "mall-kiosk-coffee",
+        "location": "mall-kiosk",
+        "slot": "coffee",
+        "cost": 36,
+        "incomeBonus": 0.05
+      }
+    ],
+    "themes": [
+      {
+        "id": "cozy",
+        "cost": 0,
+        "incomeBonus": 0
+      },
+      {
+        "id": "mint",
+        "cost": 40,
+        "incomeBonus": 0.03
+      },
+      {
+        "id": "sunset",
+        "cost": 80,
+        "incomeBonus": 0.04
+      },
+      {
+        "id": "dusk",
+        "cost": 150,
+        "incomeBonus": 0.05
+      }
+    ]
+  },
   "prestige": {
     "name": "Sell to a chain",
     "currency": "reputation",

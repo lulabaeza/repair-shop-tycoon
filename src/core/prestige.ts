@@ -5,7 +5,7 @@
  *   income bonus = reputation × incomeBonusPerPoint       (applied in economy.ts)
  *
  * Selling starts a new run at the kitchen table. Kept: reputation, all-time earnings, the sales
- * count, hand repairs, achievements, gadgets, parts, golden screws, repair counts and run
+ * count, hand repairs, achievements, gadgets, parts, golden screws, decorations and themes, repair counts and run
  * records. Reset: coins, shops, technicians, managers, tools, bench progress, run milestones, orders.
  */
 import { economy, type EconomyConfig } from './config';
@@ -69,5 +69,9 @@ export function sellToChain(state: GameState, config: EconomyConfig = economy): 
     bestRunTimes: { ...state.bestRunTimes },
     // Boost time already bought carries on in the new shop.
     incomeBoostSeconds: state.incomeBoostSeconds,
+    // Decorations and themes belong to the player, not the run.
+    decor: { ...fresh.decor, ...state.decor },
+    themes: { ...fresh.themes, ...state.themes },
+    theme: state.theme,
   };
 }
