@@ -3,6 +3,7 @@
  * every 10 s, when the page is hidden, on pagehide and after purchases.
  * The rules live in core/save.ts and core/offline.ts; this file only wires them to the page.
  */
+import { Capacitor } from '@capacitor/core';
 import { computeOffline, type OfflineResult } from '../core/offline';
 import { economy } from '../core/config';
 import { exportCode, importCode, readSave, serializeSave, SAVE_KEY, type LoadResult } from '../core/save';
@@ -37,24 +38,36 @@ export class Persistence {
 
   /** Take ownership before loading the save. Other tabs can preview the shop. */
   async claimWriter(): Promise<void> {
+    // The Android app is one WebView with one copy of the game: no other tab to guard against, and
+    // its WebView must never be able to stop the game from starting.
+    const native = Capacitor.isNativePlatform();
     if (!navigator.locks) {
-      this.block('This browser cannot safely save this shop.');
+      if (!native) this.block('This browser cannot safely save this shop.');
       return;
     }
     await new Promise<void>((ready) => {
+      // A lock request that never answers must not leave the player on an empty screen.
+      const giveUp = setTimeout(() => {
+        if (!native) this.block('Couldn’t open this shop for saving. Reload to try again.');
+        ready();
+      }, 2000);
+      const done = () => {
+        clearTimeout(giveUp);
+        ready();
+      };
       void navigator.locks.request(SAVE_KEY, { ifAvailable: true }, (lock) => {
         if (!lock) {
           this.block('Another tab owns this shop. Close it and reload here to save progress.');
-          ready();
+          done();
           return;
         }
         return new Promise<void>((release) => {
           this.releaseWriter = release;
-          ready();
+          done();
         });
       }).catch(() => {
-        this.block('Couldn’t open this shop for saving. Reload to try again.');
-        ready();
+        if (!native) this.block('Couldn’t open this shop for saving. Reload to try again.');
+        done();
       });
     });
   }

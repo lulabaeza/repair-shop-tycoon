@@ -34,6 +34,8 @@ export default defineConfig({
         // Everything the game needs is precached: it plays fully offline after the first visit.
         globPatterns: ['**/*.{js,css,html,svg,png,woff,woff2}'],
         cleanupOutdatedCaches: true,
+        // Plain pages next to the game (the privacy policy) must open as themselves, not as the game.
+        navigateFallbackDenylist: [/\/privacy\.html$/],
       },
     }),
   ],

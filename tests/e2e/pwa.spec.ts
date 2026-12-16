@@ -40,3 +40,14 @@ test('installable, and plays offline after the first visit', async ({ page, cont
   await expect(page.locator('.coins-value')).toBeVisible();
   await context.setOffline(false);
 });
+
+test('the privacy policy opens as itself, also with the game installed', async ({ page }) => {
+  await page.goto('/');
+  await page.evaluate(() => navigator.serviceWorker.ready.then(() => true));
+  await page.reload();
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
+
+  await page.goto('/privacy.html');
+  await expect(page.getByRole('heading', { name: 'Repair Shop Tycoon privacy policy' })).toBeVisible();
+  await expect(page.locator('canvas')).toHaveCount(0);
+});
