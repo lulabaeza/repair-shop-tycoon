@@ -571,6 +571,13 @@ body {
   align-items: center;
 }
 
+.privacy-policy-frame {
+  width: 100%;
+  height: min(60dvh, 36rem);
+  border: 0;
+  border-radius: 12px;
+}
+
 .modal-title {
   margin: 0;
   font-size: 22px;
